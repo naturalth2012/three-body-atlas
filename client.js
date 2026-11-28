@@ -214,6 +214,7 @@ window.__ModuleLoader__.load({
       quizRight: '答对了',
       quizWrong: '答错了',
       quizAnswerWas: '正确答案：',
+      quizOpenEntry: '查看这个条目',
       quizNext: '下一张',
       book: '原著',
       screen: '改编',
@@ -452,6 +453,7 @@ window.__ModuleLoader__.load({
       quizRight: 'Correct',
       quizWrong: 'Not quite',
       quizAnswerWas: 'Answer:',
+      quizOpenEntry: 'Open this entry',
       quizNext: 'Next card',
       book: 'Book', screen: 'Screen', impact: 'Impact',
       themeTitle: 'Themes', themeHint: 'The best part of Three-Body is that it refuses to answer for you.',
@@ -3538,7 +3540,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'tba-gsearchsum' }, row.summary)))) ) : null)
     }
 
-    const QuizTab = ({ data, t, tier }) => {
+    const QuizTab = ({ data, t, tier, onOpen }) => {
       const cards = React.useMemo(() => buildCards(data, tier), [data, tier])
       const [index, setIndex] = React.useState(0)
       const [picked, setPicked] = React.useState(null)
@@ -3592,6 +3594,14 @@ window.__ModuleLoader__.load({
           answered ? h('div', { className: 'tba-quizresult' },
             h('b', null, correct ? '✓ ' + t('quizRight') : '✗ ' + t('quizWrong')),
             correct ? null : h('span', null, t('quizAnswerWas') + ' ' + card.answer),
+            // Only on a miss, and never automatically: the card carries the id of
+            // the entry it came from, so a wrong answer can send the reader to
+            // the source. Popping the drawer open by itself would interrupt the
+            // run of cards, so this stays a button.
+            !correct && onOpen ? h('button', {
+              className: 'tba-chip',
+              onClick: () => onOpen(card.kind, card.ref),
+            }, '↗ ' + t('quizOpenEntry')) : null,
             h('button', { className: 'tba-chip', onClick: next }, t('quizNext'))) : null))
     }
 
@@ -4081,7 +4091,7 @@ window.__ModuleLoader__.load({
           tab === 'concept' && h(ConceptTab, { t, tier, open }),
           tab === 'timeline' && h(TimelineTab, { data, t }),
           tab === 'game' && h(GameTab, { data, t }),
-          tab === 'quiz' && h(QuizTab, { data, t, tier }),
+          tab === 'quiz' && h(QuizTab, { data, t, tier, onOpen: open }),
           tab === 'sim' && h(SimTab, { data, t }),
           tab === 'tech' && h(TechTab, { data, t, open }),
           tab === 'places' && h(PlacesTab, { data, t, open }),

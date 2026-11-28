@@ -1644,6 +1644,35 @@ console.log('\n## 闪卡自测')
   // The score is session-only by design.
   assert(!/writePref\([^)]*quiz/i.test(client), '闪卡成绩不持久化（是自测不是考试）')
   assert(/const \[score, setScore\] = React\.useState/.test(client), '成绩只存在组件状态里')
+
+  // A wrong answer has to lead somewhere. Every card carries the id of the entry
+  // it came from; before this the field had no consumer, so a miss left the
+  // reader knowing the answer but unable to read about it.
+  assert(/const QuizTab = \(\{ data, t, tier, onOpen \}\)/.test(client), 'QuizTab 接受 onOpen')
+  assert(/onClick: \(\) => onOpen\(card\.kind, card\.ref\)/.test(client), '答错时可跳回原条目')
+  assert(/!correct && onOpen \? h\('button'/.test(client), '跳转按钮只在答错时出现')
+  assert(/h\(QuizTab, \{ data, t, tier, onOpen: open \}\)/.test(client), '挂载点传入 onOpen')
+
+  // Every ref must resolve, or the button opens an empty drawer.
+  const poolOf = {
+    character: new Set((D.CHARACTERS || []).map((c) => c.id)),
+    glossary: new Set((D.GLOSSARY || []).map((g) => g.id)),
+    tech: new Set((D.TECH || []).map((t) => t.id)),
+  }
+  const danglingRef = all.filter((c) => !poolOf[c.kind] || !poolOf[c.kind].has(c.ref))
+  assert(danglingRef.length === 0,
+    `每张卡的 ref 都能解析${danglingRef.length ? '：悬空 ' + danglingRef.slice(0, 3).map((c) => c.ref).join(',') : ''}`)
+
+  // And every card kind must be one the drawer can open.
+  const drawerKinds = new Set(['character', 'place', 'tech', 'glossary'])
+  const unopenable = [...new Set(all.map((c) => c.kind))].filter((k) => !drawerKinds.has(k))
+  assert(unopenable.length === 0,
+    `闪卡类型都能被抽屉打开${unopenable.length ? '：' + unopenable.join(',') : ''}`)
+
+  for (const key of ['quizOpenEntry']) {
+    const hits = (client.match(new RegExp(key + ':', 'g')) || []).length
+    assert(hits >= 2, `${key} 在中英两套文案里都有（找到 ${hits}）`)
+  }  assert(/const \[score, setScore\] = React\.useState/.test(client), '成绩只存在组件状态里')
   assert(/tabQuiz/.test(client) && /'quiz'/.test(client), '闪卡有独立标签页')
   for (const key of ['quizHint', 'quizRight', 'quizWrong', 'quizNext', 'tabQuiz']) {
     const hits = (client.match(new RegExp(key + ':', 'g')) || []).length

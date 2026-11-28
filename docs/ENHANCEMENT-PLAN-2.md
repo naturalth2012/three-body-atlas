@@ -183,3 +183,139 @@ const [searching, setSearching] = React.useState(false)
 
 **未验证项**：搜索面板在真实 WebView 里的位置、滚动、点击跳转。
 脚本能测数据流和断言，测不了浮层有没有被其他元素遮住。
+
+---
+
+# 第二项：闪卡答错跳回条目
+
+## 2.1 需求分析
+
+**实测现状**：
+
+- `buildCards` 生成的每张卡已带 `ref: record.id`（`client.js:1151`）
+- 注释写明用途：「The atlas entry this card came from, so a wrong answer can be opened」
+- **但 `QuizTab` 的签名是 `({ data, t, tier })`，没有 `onOpen`**
+- 抽屉 `setDrawer({ kind, id })` 支持 character / place / tech / glossary
+
+**问题**：答错之后，读者知道自己错了、也知道正确答案是什么，但**回不到那个条目**。
+卡片里的 `ref` 字段是个死字段——埋了但没有消费者。
+
+这让闪卡停留在「测验」，没形成「测 → 错 → 学 → 再测」的闭环。
+
+**目标**：答错时提供一个「查看条目」入口，点击打开对应档案抽屉。
+
+**边界**：
+- 只改 `QuizTab` 与它的挂载点，不动 `buildCards`
+- 不自动跳转（自动弹抽屉会打断答题节奏），必须是读者主动点
+- 答对时不显示该入口（答对了不需要补课）
+
+## 2.2 详细执行方案
+
+### 2.2.1 数据流
+
+```
+卡片 card.ref（id）+ card.kind（'character'|'glossary'|'tech'）
+  → 答错时渲染「查看条目」按钮
+  → onClick → onOpen(card.kind, card.ref)
+  → setDrawer({ kind, id })
+```
+
+**关键**：`card.kind` 是闪卡自己的类型名，与抽屉的 kind 一致
+（character / glossary / tech 三种都在抽屉支持范围内）。
+
+### 2.2.2 组件改动
+
+```js
+const QuizTab = ({ data, t, tier, onOpen }) => { ... }
+```
+
+答错区域增加一个按钮：
+
+```js
+!correct && onOpen ? h('button', {
+  className: 'tba-chip',
+  onClick: () => onOpen(card.kind, card.ref),
+}, t('quizOpenEntry')) : null
+```
+
+### 2.2.3 挂载点
+
+`tab === 'quiz' && h(QuizTab, { data, t, tier, onOpen: open })`
+
+### 2.2.4 i18n
+
+新增 `quizOpenEntry`（中：「查看这个条目」/ 英：「Open this entry」）。
+
+### 2.2.5 验证方式
+
+1. 自检：`QuizTab` 接受 `onOpen`
+2. 自检：答错分支渲染 `onOpen(card.kind, card.ref)`
+3. 自检：答对分支不渲染该按钮
+4. 自检：挂载点传入 `onOpen: open`
+5. 单测：每张卡的 `ref` 都能在对应数据里找到（无悬空 ref）
+6. 单测：`card.kind` 在抽屉支持的 kind 集合内
+7. 人工：答错一题，点按钮，看是否打开正确条目
+
+## 2.3 审核方案
+
+**问题一：会不会打断答题节奏？**
+如果答错就自动弹抽屉，读者会被打断。
+
+**修正**：只提供按钮，不自动打开。方案已写明。
+
+**问题二：`card.ref` 会不会指向不存在的条目？**
+`ref` 来自 `record.id`，理论上一定存在。但 `buildCards` 的池子可能被层级过滤，
+需要确认 `ref` 指向的记录本身还在数据里。
+
+**修正**：加断言「每张卡的 ref 都能在对应数据表里查到」。
+
+**问题三：`card.kind` 与抽屉 kind 是否一致？**
+闪卡 kind 是 `'character'|'glossary'|'tech'`，抽屉支持这四种（还有 place）。
+
+**修正**：加断言 `card.kind` 必须在抽屉支持集合内。如果将来闪卡加了新类型
+（比如 event），断言会立刻失败——这是好事。
+
+**问题四：答对时要不要也给入口？**
+答对说明记住了，不需要补课。但有人可能想深读。
+
+**修正**：只答错时给。保持克制，避免界面上到处是按钮。
+
+**审核结论**：方案可行，改动很小。关键是**不自动跳转**、**断言 ref 无悬空**。
+
+## 2.4 实施记录
+
+**实施前的核实**（方案 2.3 问题二、三）：119 张卡的 `ref` **零悬空**，
+三种类型（character / glossary / tech）**全部在抽屉支持范围内**。
+假设成立，方案可直接执行。
+
+**改动只有四处**：
+
+| 位置 | 改动 |
+|---|---|
+| `QuizTab` 签名 | 加 `onOpen` |
+| 答错区域 | 加「↗ 查看这个条目」按钮 |
+| 挂载点 | `h(QuizTab, { data, t, tier, onOpen: open })` |
+| i18n | `quizOpenEntry` 中英各一 |
+
+**两个克制的地方**：
+
+- **不自动跳转**。答错就弹抽屉会打断连续答题，读者刚看完答案就被拉走。
+  保持为按钮，读者自己决定要不要深读。
+- **答对时不显示**。答对说明记住了，不需要补课；界面上到处是按钮反而吵。
+
+## 2.5 结果审核
+
+| 验收项 | 结果 |
+|---|---|
+| `QuizTab` 接受 onOpen | ✅ |
+| 答错渲染跳转按钮 | ✅ |
+| 答对不渲染 | ✅ 断言 `!correct && onOpen` |
+| 挂载点传 onOpen | ✅ |
+| 每张卡 ref 可解析 | ✅ 0/119 悬空 |
+| 卡片类型都能被抽屉打开 | ✅ character/glossary/tech |
+| 双语键 | ✅ |
+| 自检 | ✅ 1020 项通过（新增 8） |
+| **真实面板答错后点击** | ⏳ 待用户确认 |
+
+**这个改动很小，但补上的是闭环的最后一段**：之前答错只知道自己错了，
+现在能顺着 `ref` 回到原条目读完再回来。`ref` 字段从「埋了没用」变成「有消费者」。

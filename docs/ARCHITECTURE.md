@@ -45,12 +45,12 @@ L3  适配层      index.js    → engine.js        Host：11 个 Agent 工具 +
 
 | 文件 | 非空行 | 体积 |
 |---|---:|---:|
-| `client.js` | 3953 | 218.8 KB |
+| `client.js` | 3963 | 219.4 KB |
 | `sim.js` | 1780 | 83.7 KB |
 | `data/characters.js` | 1390 | 87.8 KB |
 | `engine.js` | 1196 | 51.4 KB |
 | `data/lore.js` | 1167 | 67.6 KB |
-| `scripts/selfcheck.mjs` | 1877 | 114.4 KB |
+| `scripts/selfcheck.mjs` | 1902 | 116.1 KB |
 | `index.js` | 1062 | 48.3 KB |
 | `data/plot.js` | 749 | 50.8 KB |
 | `data/timeline.js` | 707 | 36.7 KB |
