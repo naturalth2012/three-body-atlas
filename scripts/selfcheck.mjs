@@ -1456,6 +1456,11 @@ console.log('\n## 移动端与无障碍')
     '图谱节点可聚焦')
   assert(/e\.key === 'Enter'\) \{ e\.preventDefault\(\); setFocus/.test(client), '图谱节点 Enter 选中')
   assert(/e\.key === ' ' \|\| e\.key === 'Spacebar'/.test(client), '图谱节点 Space 打开')
+  // 59 nodes each being a Tab stop means 59 presses to cross the graph.
+  assert(/tabIndex: \(focus \? isFocus : node\.id === layout\.nodes\[0\]\.id\) \? 0 : -1/.test(client),
+    '图谱用 roving tabindex（整图一个 Tab 停靠点）')
+  assert(/node\.id === layout\.nodes\[0\]\.id/.test(client), '未选中时第一个节点持有停靠点（否则整图不可达）')
+  assert(/e\.key === 'ArrowRight'/.test(client), '图谱方向键可在节点间移动')
 
   // Mobile: the drawer should not overflow a narrow screen.
   assert(/@media \(max-width:720px\)/.test(client), '有窄屏媒体查询')
@@ -1813,6 +1818,12 @@ console.log('\n## 全局搜索')// The engine and the route existed for a year w
   assert(/setTimeout\(\(\) => run\(value\), 220\)/.test(client), '输入有 debounce')
   assert(/seq\.current/.test(client) && /mine !== seq\.current/.test(client), '有请求竞态保护')
   assert(/if \(!q\) \{/.test(client), '空查询不发请求')
+  // Showing the previous keyword's results under a new keyword is worse than
+  // showing nothing.
+  assert(/setResults\(null\)\n\s*if \(timer\.current\) clearTimeout/.test(client),
+    '输入变化时立刻清掉旧结果')
+  // A ref that is only ever assigned null is an unfinished intent, not a feature.
+  assert(!/closeRef/.test(client), '没有残留的死变量 closeRef')
 
   // Keyboard access.
   assert(/event\.key === '\/'/.test(client) && /event\.key === 'k'/.test(client), '/ 与 Ctrl+K 可聚焦')

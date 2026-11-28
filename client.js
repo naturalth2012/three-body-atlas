@@ -2315,15 +2315,24 @@ window.__ModuleLoader__.load({
             className: 'tba-node',
             transform: 'translate(' + node.x + ',' + node.y + ')',
             opacity: dim(node) ? 0.14 : 1,
-            // The graph used to be pointer-only, which left keyboard users unable
-            // to select anyone. Enter selects, Space opens — the same split as
-            // click and double-click.
-            tabIndex: 0,
+            // Roving tabindex: one Tab stop for the whole graph, so keyboard users
+            // step in once instead of pressing Tab 59 times. With nothing
+            // selected yet, the first node holds the stop — otherwise every node
+            // would be -1 and the graph would be unreachable.
+            tabIndex: (focus ? isFocus : node.id === layout.nodes[0].id) ? 0 : -1,
             role: 'button',
             'aria-label': node.label,
             onKeyDown: (e) => {
               if (e.key === 'Enter') { e.preventDefault(); setFocus(node.id) }
               else if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); open('character', node.id) }
+              else if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                const order = layout.nodes
+                const at = order.findIndex((n) => n.id === node.id)
+                const step = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1
+                const next = order[(at + step + order.length) % order.length]
+                if (next) setFocus(next.id)
+              }
             },
             onFocus: () => setHover(node),
             onBlur: () => setHover(null),
@@ -3715,6 +3724,9 @@ window.__ModuleLoader__.load({
 
       const onChange = (value) => {
         setQuery(value)
+        // Drop the stale list immediately: showing the previous keyword's results
+        // under a new keyword for 220ms is worse than showing nothing.
+        setResults(null)
         if (timer.current) clearTimeout(timer.current)
         // 220ms: long enough to skip most intermediate keystrokes, short enough
         // that the panel does not feel laggy.
@@ -4312,14 +4324,12 @@ window.__ModuleLoader__.load({
       // back should do.
       const lastHash = React.useRef('')
       const openRef = React.useRef(null)
-      const closeRef = React.useRef(null)
 
       React.useEffect(() => {
         const next = encodeState({ tab, drawer, tier, manual })
         if (!next || next === lastHash.current) return
         const pushing = !!(drawer && openRef.current)
         openRef.current = null
-        closeRef.current = null
         try {
           if (pushing) window.history.pushState(null, '', next)
           else window.history.replaceState(null, '', next)
