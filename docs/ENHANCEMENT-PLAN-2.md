@@ -687,3 +687,187 @@ const TAB_GROUPS = [
 `concept`（概念图）与 `graph`（关系图）功能相近，`lore`（设定）与 `tech`（技术）
 有重叠。但删除是破坏性改动，需要先知道哪些真没人用。分组已经缓解了导航问题，
 **删除留到有使用数据之后**。这是决定，不是遗忘。
+
+---
+
+# 第五项：URL 状态编码
+
+## 5.1 需求分析
+
+**实测现状**：
+
+- 服务端**零文件写入**，所有用户状态在 `localStorage`
+- 三个持久化键：`tba:tier`、`tba:done`、`tba:progress`
+- 顶层状态：`tab` / `drawer` / `tier` / `progress` / `manual`
+
+**问题**：这些状态**只在这台机器这个浏览器里**。想告诉别人「你看叶文洁那个条目」
+只能描述路径，对方得自己翻。
+
+**目标**：把「当前在哪」编进 URL hash，一条链接能定位到某个标签或某个条目。
+
+**边界**：
+- **不引入服务端**。hash 是纯客户端，刷新即恢复
+- **不编码个人数据**：`done`（读完哪些步骤）、`progress`（阅读进度）
+  是私人的，不写进链接。只编码「看什么」
+- **不破坏现有 localStorage 行为**：hash 优先于 pref，但 pref 仍生效
+
+## 5.2 详细执行方案
+
+### 5.2.1 编码格式
+
+用 hash 而非 query（query 会触发服务端路由，hash 不会）：
+
+```
+#tab=characters
+#tab=characters&open=character:ye-wenjie
+#tab=timeline&tier=2
+```
+
+**只编码三个维度**：
+
+| 键 | 含义 | 示例 |
+|---|---|---|
+| `tab` | 当前标签 | `characters` |
+| `open` | 抽屉（`kind:id`） | `character:ye-wenjie` |
+| `tier` | 剧透层级（仅在手动指定时） | `2` |
+
+### 5.2.2 纯函数
+
+```js
+encodeState({ tab, drawer, tier, manual }) -> '#tab=...&open=...'
+parseState(hash) -> { tab, drawer, tier }   // 非法值丢弃
+```
+
+`parseState` 必须**对垃圾输入安全**：`#`、`#foo=bar`、`#open=garbage`、
+`#tier=99`、`#tier=abc` 都不能让面板崩。
+
+### 5.2.3 同步策略
+
+| 事件 | 行为 |
+|---|---|
+| 挂载 | 读 hash → 应用（优先于 pref） |
+| 切标签 / 开抽屉 / 改层级 | `history.replaceState` 写 hash |
+| `hashchange`（浏览器前进后退） | 读 hash → 应用 |
+
+**用 `replaceState` 而非 `pushState`**：标签切换不该产生几十条历史记录，
+否则后退键会变成「退回上一个标签」。
+
+**但抽屉打开应该 push**：读者点进叶文洁再返回，期望回到列表。
+
+**修正**：标签切换用 `replaceState`，抽屉开关用 `pushState`。
+
+### 5.2.4 边界情况
+
+| 情况 | 处理 |
+|---|---|
+| hash 里的 tab 不存在 | 忽略，保持当前标签 |
+| hash 里的 drawer id 不存在 | 忽略，不打开抽屉 |
+| hash 的 tier 超出 0–3 | 夹到合法范围 |
+| 无 hash | 走原有 pref 逻辑 |
+| 非法 `open` 格式（无冒号） | 忽略 |
+
+### 5.2.5 验证方式
+
+1. 自检：`encodeState` / `parseState` 存在且导出
+2. 单测：往返一致（encode → parse → 相等）
+3. 单测：垃圾输入全部安全
+4. 单测：tier 越界被夹紧
+5. 单测：不存在 tab 被丢弃
+6. 自检：`replaceState` 与 `pushState` 分别用在正确场景
+7. 自检：`hashchange` 监听存在且清理
+8. 自检：不编码 `done` / `progress`
+
+## 5.3 审核方案
+
+**问题一：会不会和 DSH 的路由冲突？**
+面板是插件渲染的 React 树，不是独立页面。hash 是浏览器级状态。
+
+**修正**：需确认 DSH Web GUI 是否自己用 hash 做路由。如果冲突，改用
+`?` query 或前缀命名空间（`#tba=`）。**实施前必须核实。**
+
+**问题二：`replaceState` vs `pushState`**
+方案里已区分：标签 replace，抽屉 push。
+
+**修正**：这个区分是对的，但要注意 `replaceState` 会让「刷新后恢复」和
+「后退」语义不同。写清楚即可。
+
+**问题三：tier 编码会不会泄露剧透选择？**
+`tier=1` 说明这人只读到第一部。不算敏感，但会让接收方默认用同一层级。
+
+**修正**：只在 `manual` 为真时编码 tier。跟随进度时不写——否则链接会
+把发送者的进度强加给接收者。
+
+**问题四：这是不是过度工程？**
+没有服务端、没有分享按钮，只是一个 hash 编解码。约 60 行。
+
+**修正**：值得。这是「带得走」的最小可行实现，且完全无后端依赖。
+
+**核实结果（实施前完成）**：
+
+- 我们自己的代码**完全没用** `location.hash` / `hashchange` / `history.*`
+- DSH GUI 首页 HTML 无 hash 路由迹象
+- `app.asar` 里 `hashchange` 出现 16 次，但**全部来自打包的第三方库**：
+  Puppeteer 的 `_blockHashChange`、DevTools 的事件断点表、caniuse 兼容数据
+- `HashRouter` / `createHashRouter` **0 次**
+
+**结论：DSH 不占用 hash 路由，方案可行。**
+
+**审核结论**：方案可行。hash 不冲突，只需注意用命名空间前缀
+（`#tab=` 而非裸 `#/`）以免将来冲突。
+
+## 5.4 实施记录
+
+**核实 DSH 是否占用 hash（方案 5.3 问题一，实施前完成）**：
+
+- 我们自己的代码完全没用 `location.hash` / `hashchange` / `history.*`
+- DSH GUI 首页 HTML 无 hash 路由迹象
+- `app.asar` 里 `hashchange` 出现 16 次，但**全部来自打包的第三方库**
+  （Puppeteer 的 `_blockHashChange`、DevTools 事件断点表、caniuse 数据）
+- `HashRouter` / `createHashRouter` **0 次**
+
+结论：不冲突。但仍用 `#tab=` 命名空间前缀，而非裸 `#/`。
+
+**改动清单**：
+
+| 位置 | 改动 |
+|---|---|
+| `encodeState` / `parseState` | 两个纯函数 |
+| `TAB_IDS` | 提到模块级，供挂载时校验 hash |
+| `tab` / `drawer` 初始值 | 改为 hash 优先于 pref |
+| 同步 effect | 写 hash（标签 replace、抽屉 push） |
+| `hashchange` effect | 浏览器前进后退 |
+| `__test__` | 导出两个纯函数 |
+| `selfcheck.mjs` | 39 项断言 |
+
+**三个设计决定**：
+
+1. **不编码个人数据**。`done`（读完哪些步骤）、`progress`（阅读进度）不进链接。
+   这是读者的私人记录，写进链接等于把发送者的进度强加给接收者。
+2. **层级只在手动指定时编码**。跟随进度时不写——否则对方打开链接就被
+   按发送者的进度遮蔽内容。
+3. **标签用 `replaceState`，抽屉用 `pushState`**。切标签不该产生几十条历史
+   （后退键会变成「退回上一个标签」），但退出一个条目正是后退该做的事。
+
+## 5.5 结果审核
+
+| 验收项 | 结果 |
+|---|---|
+| 两个纯函数存在 | ✅ |
+| 往返一致 | ✅ 标签 / 抽屉 / 层级 |
+| 不编码 done / progress | ✅ 断言 |
+| 跟随进度时不编码层级 | ✅ 断言 |
+| 垃圾输入不崩 | ✅ 15 种非法输入逐个验证 |
+| 未知标签被丢弃 | ✅ |
+| 层级越界夹紧 | ✅ 99→3、-5→0、1.6→2 |
+| 抽屉缺一半被丢弃 | ✅ 3 种 |
+| 空状态编码为空串 | ✅ |
+| replace / push 分别用对 | ✅ |
+| hashchange 监听并清理 | ✅ |
+| hash 优先于 pref | ✅ |
+| `TAB_IDS` 与 `TAB_GROUPS` 一致 | ✅ 双向断言 |
+| 自检 | ✅ 1111 项通过（新增 39） |
+| **真实浏览器粘贴链接** | ⏳ 待用户确认 |
+
+**一个诚实说明**：`pushState` / `replaceState` 在 DSH WebView 里是否被允许，
+脚本测不了。代码里包了 `try/catch`，失败时静默降级——链接分享会失效，
+但面板不会崩。

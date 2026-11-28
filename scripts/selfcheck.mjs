@@ -1406,6 +1406,87 @@ console.log('\n## 阅读进度与自动剧透')
     '进度控件不引入章节粒度（跨版本不一致）')
 }
 
+console.log('\n## URL 状态编码')
+// A link has to survive being pasted anywhere. Every malformed value must be
+// dropped rather than thrown, and the reader's private data must never travel.
+{
+  const vm = await import('node:vm')
+  let captured
+  const sandbox = {
+    window: { __ModuleLoader__: { load(entry) { captured = entry } } },
+    console, setTimeout, clearTimeout,
+  }
+  sandbox.globalThis = sandbox
+  vm.createContext(sandbox)
+  vm.runInContext(client, sandbox, { filename: 'client.js' })
+  const T = captured.factory((n) => (n === 'react' ? new Proxy({}, { get: () => () => null }) : undefined)).__test__
+  const { encodeState, parseState } = T
+
+  assert(typeof encodeState === 'function' && typeof parseState === 'function',
+    'client.js 导出 encodeState / parseState')
+
+  // Round trip.
+  const encoded = encodeState({ tab: 'characters', drawer: { kind: 'character', id: 'ye-wenjie' }, tier: 2, manual: true })
+  assert(encoded.startsWith('#'), '编码结果以 # 开头')
+  const back = parseState(encoded, ['characters'])
+  assert(back.tab === 'characters', '往返后标签一致')
+  assert(back.drawer && back.drawer.kind === 'character' && back.drawer.id === 'ye-wenjie', '往返后抽屉一致')
+  assert(back.tier === 2, '往返后层级一致')
+
+  // Private data must not travel.
+  assert(!/done=/.test(encoded), '不编码 done（读完哪些步骤是私人的）')
+  assert(!/progress=/.test(encoded), '不编码阅读进度')
+  assert(!encodeState({ tab: 'plot', tier: 2, manual: false }).includes('tier='),
+    '跟随进度时不编码层级（否则把发送者的进度强加给接收者）')
+
+  // Malformed input must be survivable, not thrown.
+  for (const bad of ['', '#', '#foo=bar', '#tab=', '#open=garbage', '#open=:x', '#open=x:',
+    '#tier=abc', '#tier=99', '#tier=-5', '#tab=%%%', '#open=%E0%A4%A', null, undefined]) {
+    let ok = true
+    try { parseState(bad, ['overview']) } catch { ok = false }
+    assert(ok, `解析 ${JSON.stringify(bad)} 不抛异常`)
+  }
+
+  // Unknown tab is dropped so an old link cannot strand the panel.
+  assert(parseState('#tab=nonexistent', ['overview']).tab === null, '未知标签被丢弃')
+  assert(parseState('#tab=nonexistent').tab === 'nonexistent', '不传白名单时接受任意标签')
+
+  // Tier is clamped into range.
+  assert(parseState('#tier=99', []).tier === 3, '层级上越界被夹到 3')
+  assert(parseState('#tier=-5', []).tier === 0, '层级下越界被夹到 0')
+  assert(parseState('#tier=1.6', []).tier === 2, '层级小数被取整')
+
+  // Drawer needs both halves.
+  assert(parseState('#open=garbage', []).drawer === null, '缺冒号的 open 被丢弃')
+  assert(parseState('#open=:x', []).drawer === null, '缺 kind 的 open 被丢弃')
+  assert(parseState('#open=x:', []).drawer === null, '缺 id 的 open 被丢弃')
+
+  // Encoding must be idempotent on empty state.
+  assert(encodeState({}) === '', '空状态编码为空串')
+  assert(encodeState(null) === '', 'null 状态编码为空串')
+
+  // History policy: tabs replace, drawers push.
+  assert(/window\.history\.pushState/.test(client), '打开抽屉用 pushState（返回键退出条目）')
+  assert(/window\.history\.replaceState/.test(client), '切标签用 replaceState（不堆历史）')
+  assert(/window\.addEventListener\('hashchange'/.test(client), '监听 hashchange')
+  assert(/window\.removeEventListener\('hashchange'/.test(client), '清理 hashchange 监听')
+
+  // A shared link must outrank what this browser remembered.
+  assert(/initialHash\.tab \|\| 'overview'/.test(client), '挂载时 hash 优先于 pref')
+
+  // TAB_IDS must match the tabs actually rendered.
+  const idsAt = client.indexOf('const TAB_IDS = [')
+  const idsBlock = client.slice(idsAt, client.indexOf(']', idsAt))
+  const ids = [...idsBlock.matchAll(/'(\w+)'/g)].map((m) => m[1])
+  const groupsAt = client.indexOf('const TAB_GROUPS = [')
+  const groupsBlock = client.slice(groupsAt, client.indexOf('\n      ]\n', client.indexOf('tabGroupPractice', groupsAt)))
+  const grouped = [...groupsBlock.matchAll(/\['(\w+)',\s*'/g)].map((m) => m[1])
+  const missingInIds = grouped.filter((id) => !ids.includes(id))
+  const extraInIds = ids.filter((id) => !grouped.includes(id))
+  assert(missingInIds.length === 0, `TAB_IDS 覆盖所有分组标签${missingInIds.length ? '：缺 ' + missingInIds.join(',') : ''}`)
+  assert(extraInIds.length === 0, `TAB_IDS 没有多余项${extraInIds.length ? '：多 ' + extraInIds.join(',') : ''}`)
+}
+
 console.log('\n## 标签页分组')
 // Seventeen flat tabs wrap into three rows and give no clue where to look. The
 // grouping must be a label layer only: no tab removed, no extra click, and the

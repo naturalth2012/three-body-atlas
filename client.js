@@ -1294,6 +1294,60 @@ window.__ModuleLoader__.load({
       if (activeLang === 'en' && en) return en
       return record[zhField] || en || ''
     }
+    /**
+     * Encode the shareable part of the panel state into a URL hash.
+     *
+     * Only "what am I looking at" goes in — never `done` or reading progress.
+     * Those are the reader's own record, and putting them in a link would force
+     * the sender's progress onto whoever opens it.
+     */
+    const encodeState = (state) => {
+      const parts = []
+      if (state && state.tab) parts.push('tab=' + encodeURIComponent(state.tab))
+      if (state && state.drawer && state.drawer.kind && state.drawer.id) {
+        parts.push('open=' + encodeURIComponent(state.drawer.kind + ':' + state.drawer.id))
+      }
+      // The ceiling only travels when it was chosen by hand. When it follows
+      // reading progress it is the sender's private business.
+      if (state && state.manual && Number.isFinite(Number(state.tier))) {
+        parts.push('tier=' + Number(state.tier))
+      }
+      return parts.length ? '#' + parts.join('&') : ''
+    }
+
+    /**
+     * Read the panel state back out of a hash.
+     *
+     * Every field is optional and every malformed value is dropped rather than
+     * thrown: a link pasted from elsewhere must never be able to break the panel.
+     */
+    const parseState = (hash, knownTabs) => {
+      const out = { tab: null, drawer: null, tier: null }
+      const raw = String(hash || '').replace(/^#/, '')
+      if (!raw) return out
+      for (const chunk of raw.split('&')) {
+        const eq = chunk.indexOf('=')
+        if (eq <= 0) continue
+        const key = chunk.slice(0, eq)
+        let value = chunk.slice(eq + 1)
+        try { value = decodeURIComponent(value) } catch { continue }
+        if (key === 'tab') {
+          // An unknown tab is ignored, so an old link cannot strand the panel on
+          // a page that no longer exists.
+          if (!knownTabs || knownTabs.includes(value)) out.tab = value
+        } else if (key === 'open') {
+          const colon = value.indexOf(':')
+          if (colon > 0 && colon < value.length - 1) {
+            out.drawer = { kind: value.slice(0, colon), id: value.slice(colon + 1) }
+          }
+        } else if (key === 'tier') {
+          const n = Number(value)
+          if (Number.isFinite(n)) out.tier = Math.min(3, Math.max(0, Math.round(n)))
+        }
+      }
+      return out
+    }
+
     const eraLabel = (era) => labelOf(era, 'name', 'nameEn')
     const eventLabel = (event) => labelOf(event, 'title', 'titleEn')
 
@@ -3976,11 +4030,26 @@ window.__ModuleLoader__.load({
     /* ------------------------------------------------------------------ *
      * Page shell
      * ------------------------------------------------------------------ */
+    // The tab ids, at module level so a hash can be validated before the panel
+    // has rendered. Kept next to TAB_GROUPS by convention; the assertion in
+    // selfcheck compares the two lists so they cannot drift.
+    const TAB_IDS = [
+      'overview', 'characters', 'journey', 'graph', 'concept', 'places',
+      'guide', 'plot', 'timeline', 'tech', 'lore', 'themes',
+      'diff', 'game',
+      'sim', 'quiz', 'ask',
+    ]
+
     const AtlasPage = ({ t, onBack }) => {
       const [data, setData] = React.useState(null)
       const [error, setError] = React.useState(false)
-      const [tab, setTab] = React.useState('overview')
-      const [drawer, setDrawer] = React.useState(null)
+      // A shared link outranks whatever this browser remembered: the reader
+      // followed it to see a specific thing, so that is what opens.
+      const initialHash = (() => {
+        try { return parseState(window.location.hash, TAB_IDS) } catch { return { tab: null, drawer: null, tier: null } }
+      })()
+      const [tab, setTab] = React.useState(initialHash.tab || 'overview')
+      const [drawer, setDrawer] = React.useState(initialHash.drawer || null)
       // Reading progress has to be read before the ceiling, because a reader who
       // has never touched the picker should get a ceiling derived from where
       // they actually are. Declaring progress after tier made that impossible
@@ -4029,7 +4098,10 @@ window.__ModuleLoader__.load({
       }
       React.useEffect(load, [])
 
-      const open = (kind, id) => setDrawer({ kind, id })
+      const open = (kind, id) => {
+        if (openRef.current !== undefined) openRef.current = true
+        setDrawer({ kind, id })
+      }
 
       // Switching tabs must land at the top of the new page: the scroll
       // container is shared, and a 52-event timeline would otherwise drop the
@@ -4039,6 +4111,43 @@ window.__ModuleLoader__.load({
         setTab(id)
         if (scrollRef.current) scrollRef.current.scrollTop = 0
       }
+
+      // Keep the address bar in step with what is on screen, so the current view
+      // can be handed to someone else.
+      //
+      // Tab changes replace the history entry (switching tabs is not a journey,
+      // and a back button that walks through twenty tabs is useless); opening a
+      // drawer pushes one, because stepping back out of an entry is exactly what
+      // back should do.
+      const lastHash = React.useRef('')
+      const openRef = React.useRef(null)
+      const closeRef = React.useRef(null)
+
+      React.useEffect(() => {
+        const next = encodeState({ tab, drawer, tier, manual })
+        if (!next || next === lastHash.current) return
+        const pushing = !!(drawer && openRef.current)
+        openRef.current = null
+        closeRef.current = null
+        try {
+          if (pushing) window.history.pushState(null, '', next)
+          else window.history.replaceState(null, '', next)
+        } catch { /* history is unavailable in some embedding contexts */ }
+        lastHash.current = next
+      }, [tab, drawer, tier, manual])
+
+      // Back / forward, or a link pasted into the same tab.
+      React.useEffect(() => {
+        const onHash = () => {
+          const next = parseState(window.location.hash, TAB_IDS)
+          lastHash.current = encodeState({ tab: next.tab, drawer: next.drawer, tier: next.tier, manual })
+          if (next.tab) setTab(next.tab)
+          setDrawer(next.drawer || null)
+          if (next.tier !== null) { setTierState(next.tier); setManual(true) }
+        }
+        window.addEventListener('hashchange', onHash)
+        return () => window.removeEventListener('hashchange', onHash)
+      }, [])
 
       if (error) {
         return h('div', { className: 'tba-error' },
@@ -4178,6 +4287,8 @@ window.__ModuleLoader__.load({
         tierFromProgress,
         buildCards,
         flattenResults,
+        encodeState,
+        parseState,
       },
       apply(ctx) {
         const locale = ctx.get('locale')
