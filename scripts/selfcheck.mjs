@@ -1406,6 +1406,49 @@ console.log('\n## 阅读进度与自动剧透')
     '进度控件不引入章节粒度（跨版本不一致）')
 }
 
+console.log('\n## 标签页分组')
+// Seventeen flat tabs wrap into three rows and give no clue where to look. The
+// grouping must be a label layer only: no tab removed, no extra click, and the
+// navigation state untouched.
+{
+  const groupsAt = client.indexOf('const TAB_GROUPS = [')
+  assert(groupsAt > 0, 'client.js 有 TAB_GROUPS')
+  const endAt = client.indexOf('\n      ]\n', client.indexOf('tabGroupPractice', groupsAt))
+  const block = client.slice(groupsAt, endAt > 0 ? endAt : groupsAt + 4000)
+  const ids = [...block.matchAll(/\['(\w+)',\s*'/g)].map((m) => m[1])
+
+  assert(ids.length === 17, `分组内共 17 个标签（实际 ${ids.length}）`)
+  const dup = ids.filter((id, i) => ids.indexOf(id) !== i)
+  assert(dup.length === 0, `标签没有重复${dup.length ? '：' + dup.join(',') : ''}`)
+
+  // Every tab the panel can render must still be reachable.
+  for (const required of ['overview', 'guide', 'plot', 'characters', 'journey', 'graph',
+    'concept', 'timeline', 'game', 'quiz', 'sim', 'tech', 'places', 'lore',
+    'themes', 'diff', 'ask']) {
+    assert(ids.includes(required), `标签 ${required} 仍在分组内`)
+  }
+
+  // Four intents, each with a caption.
+  for (const key of ['tabGroupExplore', 'tabGroupRead', 'tabGroupCompare', 'tabGroupPractice']) {
+    const hits = (client.match(new RegExp(key + ':', 'g')) || []).length
+    assert(hits >= 2, `${key} 在中英两套文案里都有（找到 ${hits}）`)
+  }
+  assert((block.match(/labelKey: 'tabGroup/g) || []).length === 4, '四个分组都有 labelKey')
+
+  // The caption is a span, not a button: it must never be a click target.
+  assert(/h\('span', \{ className: 'tba-tabgrouplabel' \}/.test(client), '组名是 span 不是 button')
+  assert(!/h\('button'[^)]*tba-tabgrouplabel/.test(client), '组名不可点击')
+
+  // Navigation logic must be untouched by the regrouping.
+  assert(/onClick: \(\) => go\(id\)/.test(client), 'go(id) 未被改动')
+  assert(/tab === id \? ' tba-active' : ''/.test(client), 'tba-active 逻辑未被改动')
+  assert(/role: 'tab'/.test(client) && /'aria-selected': tab === id/.test(client), '标签语义保留')
+
+  // Nested rendering, so the groups actually show.
+  assert(/\.\.\.TAB_GROUPS\.map\(\(group\)/.test(client), '按分组渲染')
+  assert(/\.\.\.group\.tabs\.map/.test(client), '组内再渲染标签')
+}
+
 console.log('\n## 名称类英译')
 // Eras and events were the navigation layer; these four are the content layer.
 // Without them an English reader opens Themes and sees eight Chinese titles.

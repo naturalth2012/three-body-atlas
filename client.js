@@ -203,6 +203,10 @@ window.__ModuleLoader__.load({
       progressManual: '已手动设定层级',
       progressFollow: '改为跟随进度',
       tabQuiz: '闪卡自测',
+      tabGroupExplore: '探索',
+      tabGroupRead: '阅读',
+      tabGroupCompare: '比对',
+      tabGroupPractice: '实践',
       quizHint: '题干从档案自动生成，正确答案就在选项里。答错不扣分——这里只是让你知道自己记住了多少。',
       quizEmpty: '当前剧透层级下没有可出的题，试试调高层级。',
       quizProgress: '第 {n} / {total} 张',
@@ -442,6 +446,10 @@ window.__ModuleLoader__.load({
       progressManual: 'Tier set by hand',
       progressFollow: 'Follow progress instead',
       tabQuiz: 'Flashcards',
+      tabGroupExplore: 'Explore',
+      tabGroupRead: 'Read',
+      tabGroupCompare: 'Compare',
+      tabGroupPractice: 'Practice',
       quizHint: 'Questions are generated from the entries themselves. Wrong answers cost nothing — this only shows you what you remember.',
       quizEmpty: 'Nothing to ask at this spoiler level. Try raising it.',
       quizProgress: 'Card {n} of {total}',
@@ -682,6 +690,17 @@ window.__ModuleLoader__.load({
         .tba-tab{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);padding:8px 11px;border-radius:8px 8px 0 0;cursor:pointer;font-size:13.5px;font-weight:500;border-bottom:2px solid transparent;font-family:inherit}
         .tba-tab:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1)}
         .tba-tab.tba-active{color:var(--dsw-alias-brand-primary);border-bottom-color:var(--dsw-alias-brand-primary);font-weight:650}
+        /* Tab groups: a vertical rule and a small caption separate the four
+           intents. The caption is never a control, so nothing here costs a
+           click. */
+        .tba-tabgroup{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding-right:8px;margin-right:6px;border-right:1px solid var(--dsw-alias-border-l1)}
+        .tba-tabgroup:last-child{border-right:0;margin-right:0;padding-right:0}
+        .tba-tabgrouplabel{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary);padding:0 6px 0 2px;user-select:none}
+        @media (max-width:720px){
+          .tba-tabgroup{flex:1 1 100%;border-right:0;margin-right:0;padding-right:0;border-bottom:1px solid var(--dsw-alias-border-l1);padding-bottom:3px;margin-bottom:3px}
+          .tba-tabgroup:last-child{border-bottom:0}
+          .tba-tabgrouplabel{flex:1 1 100%;padding:2px 0 1px}
+        }
         .tba-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
         .tba-input,.tba-select{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;color:var(--dsw-alias-label-primary);padding:8px 11px;font-size:13px;outline:none;font-family:inherit}
         .tba-input:focus,.tba-select:focus{border-color:var(--dsw-alias-brand-primary)}
@@ -4033,24 +4052,55 @@ window.__ModuleLoader__.load({
           h('div', { className: 'tba-spin' }, '☄️'), h('div', null, t('loading')))
       }
 
-      const tabs = [
-        ['overview', '🧭 ' + t('tabOverview')],
-        ['guide', '📔 ' + t('tabGuide')],
-        ['plot', '📖 ' + t('tabPlot')],
-        ['characters', '👤 ' + t('tabCharacters')],
-        ['journey', '🎭 ' + t('tabJourney')],
-        ['graph', '🕸️ ' + t('tabGraph')],
-        ['concept', '🔗 ' + t('tabConcept')],
-        ['timeline', '📜 ' + t('tabTimeline')],
-        ['game', '🕹️ ' + t('tabGame')],
-        ['quiz', '🎯 ' + t('tabQuiz')],
-        ['sim', '☄️ ' + t('tabSim')],
-        ['tech', '💎 ' + t('tabTech')],
-        ['places', '🏔️ ' + t('tabPlaces')],
-        ['lore', '📚 ' + t('tabLore')],
-        ['themes', '⚖️ ' + t('tabThemes')],
-        ['diff', '🎬 ' + t('tabDiff')],
-        ['ask', '💬 ' + t('tabAsk')],
+      // Grouped by what the reader is trying to do, not by data category:
+      // seventeen flat tabs wrap into three rows on a narrow panel and give no
+      // clue where to look. The group names are labels only — every tab stays
+      // visible, so this costs no extra click.
+      const TAB_GROUPS = [
+        {
+          id: 'explore',
+          labelKey: 'tabGroupExplore',
+          tabs: [
+            ['overview', '🧭 ' + t('tabOverview')],
+            ['characters', '👤 ' + t('tabCharacters')],
+            ['journey', '🎭 ' + t('tabJourney')],
+            ['graph', '🕸️ ' + t('tabGraph')],
+            ['concept', '🔗 ' + t('tabConcept')],
+            ['places', '🏔️ ' + t('tabPlaces')],
+          ],
+        },
+        {
+          id: 'read',
+          labelKey: 'tabGroupRead',
+          tabs: [
+            ['guide', '📔 ' + t('tabGuide')],
+            ['plot', '📖 ' + t('tabPlot')],
+            ['timeline', '📜 ' + t('tabTimeline')],
+            ['tech', '💎 ' + t('tabTech')],
+            ['lore', '📚 ' + t('tabLore')],
+            ['themes', '⚖️ ' + t('tabThemes')],
+          ],
+        },
+        {
+          // The game belongs here rather than under reading: its use is seeing
+          // how the novel's allegories map onto the story, which is the same act
+          // as comparing book against adaptation.
+          id: 'compare',
+          labelKey: 'tabGroupCompare',
+          tabs: [
+            ['diff', '🎬 ' + t('tabDiff')],
+            ['game', '🕹️ ' + t('tabGame')],
+          ],
+        },
+        {
+          id: 'practice',
+          labelKey: 'tabGroupPractice',
+          tabs: [
+            ['sim', '☄️ ' + t('tabSim')],
+            ['quiz', '🎯 ' + t('tabQuiz')],
+            ['ask', '💬 ' + t('tabAsk')],
+          ],
+        },
       ]
 
       return h('div', { className: 'tba-root' },
@@ -4063,14 +4113,19 @@ window.__ModuleLoader__.load({
               h('button', { className: 'tba-chip', style: { marginTop: 8 }, onClick: onBack }, '← ' + t('back')))),
           h('div', { style: { padding: '0 18px 10px' } },
             h(SearchBar, { t, tier, onOpen: open })),
-          h('div', { className: 'tba-tabs', role: 'tablist' }, tabs.map(([id, label]) =>
-            h('button', {
-              key: id,
-              className: 'tba-tab' + (tab === id ? ' tba-active' : ''),
-              role: 'tab',
-              'aria-selected': tab === id,
-              onClick: () => go(id),
-            }, label))),
+          h('div', { className: 'tba-tabs', role: 'tablist' }, ...TAB_GROUPS.map((group) =>
+            h('div', { key: group.id, className: 'tba-tabgroup' },
+              // A label, not a button: it must never be a target the reader has
+              // to hit before reaching a tab.
+              h('span', { className: 'tba-tabgrouplabel' }, t(group.labelKey)),
+              ...group.tabs.map(([id, label]) =>
+                h('button', {
+                  key: id,
+                  className: 'tba-tab' + (tab === id ? ' tba-active' : ''),
+                  role: 'tab',
+                  'aria-selected': tab === id,
+                  onClick: () => go(id),
+                }, label))))),
           h('div', { style: { padding: '0 18px' } },
             h(TierPicker, { tiers: data.tiers, value: tier, onChange: setTier, t }),
             h(ProgressPicker, {
