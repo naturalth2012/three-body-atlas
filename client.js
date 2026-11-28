@@ -417,7 +417,9 @@ window.__ModuleLoader__.load({
       allFactions: 'All factions', allWorks: 'All works', allKinds: 'All roles', allEras: 'All eras',
       resultCount: '{n} results', clearFilters: 'Clear filters',
       empty: 'Nothing matched', emptyHint: 'Try another keyword or clear the filters.', noResults: 'No results',
-      dossier: 'Dossier', keyRelations: 'Key relations', relations: 'Relations', works: 'Works', appearances: 'Events',
+      dossier: 'Dossier',
+      keyRelations: 'Key relations',
+      relations: 'Relations', works: 'Works', appearances: 'Events',
       placesOf: 'Places', artifactsOf: 'Technologies', quotesOf: 'Quotes', themesOf: 'Themes',
       fate: 'Fate', alias: 'Aliases', canon: 'Source',
       noRelations: 'No relations recorded.', noWorks: 'No works recorded.',
@@ -1342,8 +1344,12 @@ window.__ModuleLoader__.load({
             out.drawer = { kind: value.slice(0, colon), id: value.slice(colon + 1) }
           }
         } else if (key === 'tier') {
+          // Only plain decimals: `Number('0x10')` is 16 and `Number('1e999')` is
+          // Infinity, neither of which a hand-written link should be able to mean.
           const n = Number(value)
-          if (Number.isFinite(n)) out.tier = Math.min(3, Math.max(0, Math.round(n)))
+          if (/^\d+$/.test(value.trim()) && Number.isFinite(n)) {
+            out.tier = Math.min(3, Math.max(0, Math.round(n)))
+          }
         }
       }
       return out
@@ -1397,6 +1403,10 @@ window.__ModuleLoader__.load({
      */
     const nextFocusIndex = (current, total, shift) => {
       if (!Number.isFinite(total) || total <= 0) return -1
+      // A single focusable element must not wrap onto itself: intercepting Tab
+      // there would focus the same node forever and the reader could never leave
+      // — which happens whenever the drawer holds only its close button.
+      if (total === 1) return -1
       if (!Number.isFinite(current) || current < 0 || current >= total) return -1
       if (shift) return current === 0 ? total - 1 : -1
       return current === total - 1 ? 0 : -1

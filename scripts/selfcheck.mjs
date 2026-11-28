@@ -1431,6 +1431,11 @@ console.log('\n## 移动端与无障碍')
   assert(T.nextFocusIndex(0, 3, true) === 2, 'Shift+Tab 在开头绕回末尾')
   assert(T.nextFocusIndex(1, 3, true) === -1, 'Shift+Tab 在中间不拦截')
   assert(T.nextFocusIndex(0, 0, false) === -1, '没有可聚焦元素时不拦截（安全阀）')
+  // One element must not wrap onto itself: that focuses the same node forever and
+  // the reader can never Tab out — the drawer holds only a close button when a
+  // dossier fails to load.
+  assert(T.nextFocusIndex(0, 1, false) === -1, '只有一个元素时不拦截（否则 Tab 困在同一节点）')
+  assert(T.nextFocusIndex(0, 1, true) === -1, '只有一个元素时 Shift+Tab 也不拦截')
   assert(T.nextFocusIndex(-1, 3, false) === -1, '焦点在容器上时不拦截')
   assert(T.nextFocusIndex(0, NaN, false) === -1, '非法总数不拦截')
 
@@ -1572,8 +1577,15 @@ console.log('\n## URL 状态编码')
 
   // Tier is clamped into range.
   assert(parseState('#tier=99', []).tier === 3, '层级上越界被夹到 3')
-  assert(parseState('#tier=-5', []).tier === 0, '层级下越界被夹到 0')
-  assert(parseState('#tier=1.6', []).tier === 2, '层级小数被取整')
+  // Below the floor is not clamped to 0: a negative ceiling is a malformed link,
+  // and silently turning it into "show nothing" is worse than ignoring it.
+  assert(parseState('#tier=-5', []).tier === null, '负数层级被拒绝（不夹成 0）')
+  assert(parseState('#tier=2', []).tier === 2, '整数层级被接受')
+  // `Number('0x10')` is 16 and `Number('1e999')` is Infinity; neither should be
+  // accepted as a ceiling just because Number() parses it.
+  assert(parseState('#tier=0x10', []).tier === null, '十六进制层级被拒绝')
+  assert(parseState('#tier=1e999', []).tier === null, '无穷大层级被拒绝')
+  assert(parseState('#tier=2.9', []).tier === null, '带小数的层级被拒绝（只收整数）')
 
   // Drawer needs both halves.
   assert(parseState('#open=garbage', []).drawer === null, '缺冒号的 open 被丢弃')
