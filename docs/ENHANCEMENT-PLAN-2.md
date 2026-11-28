@@ -319,3 +319,220 @@ const QuizTab = ({ data, t, tier, onOpen }) => { ... }
 
 **这个改动很小，但补上的是闭环的最后一段**：之前答错只知道自己错了，
 现在能顺着 `ref` 回到原条目读完再回来。`ref` 字段从「埋了没用」变成「有消费者」。
+
+---
+
+# 第三项：名称类英译（路线 / 主题 / 游戏关 / 差异标题）
+
+## 3.1 需求分析
+
+**实测缺口**（用正确字段名扫全部维度）：
+
+| 数据 | 字段 | 覆盖 |
+|---|---|---|
+| 引文 | `textEn` | 5/30 |
+| 路线 | `name` 无英文 | **0/5** |
+| 主题 | `title` 无英文 | **0/8** |
+| 游戏关 | `title` 无英文 | **0/9** |
+| 差异 | `topic` 无英文 | **0/16** |
+
+上一轮补了纪元 10 与事件 56，修好的是**导航和列表**。但内容层的名称仍是整片中文：
+英文读者点进「主题」标签，看到 8 个中文标题；点进「游戏」，9 个中文关卡名。
+
+**目标**：补这四类的英文名，共 **38 条**。
+
+**边界**：
+- 只补名称，**不译正文**（`blurb`/`summary`/`discussion`/`desc`/`book`/`screen`/`impact`）
+- 专名用英译本定译（面壁计划 → Wallfacer Project、黑暗森林 → Dark Forest）
+- 引文 `textEn` 只有 5/30——**本项不做**，理由见 3.3
+
+## 3.2 详细执行方案
+
+### 3.2.1 字段命名
+
+现有约定是 `nameEn`（人物/技术/地点/纪元）、`titleEn`（作品/事件）、`termEn`（术语）。
+按同样逻辑：
+
+| 数据 | 中文字段 | 新增英文字段 |
+|---|---|---|
+| PATHS | `name` | `nameEn` |
+| THEMES | `title` | `titleEn` |
+| GAME_LEVELS | `title` | `titleEn` |
+| DIFFERENCES | `topic` | `topicEn` |
+
+### 3.2.2 译名
+
+**路线（5）**
+
+| id | 中文 | 英文 |
+|---|---|---|
+| newbie | 第一次进入三体 | First Contact |
+| hardcore | 宇宙社会学硬核线 | Cosmic Sociology, Hard Mode |
+| characters | 人物命运线 | Character Fates |
+| adaptation | 改编对照线 | Book vs Screen |
+| philosophy | 哲学向 | Philosophy Track |
+
+**主题（8）**
+
+| id | 中文 | 英文 |
+|---|---|---|
+| survival-vs-morality | 生存与道德 | Survival and Morality |
+| wallfacer-deception | 面壁计划与欺骗 | The Wallfacer Project and Deception |
+| dark-forest-chain | 黑暗森林与猜疑链 | Dark Forest and the Chain of Suspicion |
+| love-and-duty | 爱与责任 | Love and Duty |
+| science-and-hubris | 科学与傲慢 | Science and Hubris |
+| time-and-death | 时间与死亡 | Time and Death |
+| individual-and-civilization | 个体与文明 | The Individual and Civilization |
+| cosmic-scale | 宇宙的尺度 | The Scale of the Cosmos |
+
+**游戏关（9）** —— 保留人名专名，直译场景：
+
+| id | 中文 | 英文 |
+|---|---|---|
+| game-01 | 周文王与纣王 | King Wen and King Zhou |
+| game-02 | 墨子与文明的轮回 | Mozi and the Cycle of Civilization |
+| game-03 | 哥白尼与不可解的三体问题 | Copernicus and the Unsolvable Three-Body Problem |
+| game-04 | 牛顿与莱布尼茨 | Newton and Leibniz |
+| game-05 | 冯·诺依曼与秦始皇的人列计算机 | von Neumann and Qin Shi Huang's Human Computer |
+| game-06 | 爱因斯坦与单摆 | Einstein and the Pendulum |
+| game-07 | 三日连珠 | Triple Conjunction |
+| game-08 | 大撕裂 | The Great Rip |
+| game-09 | 舰队启航与最后的对话 | The Fleet Departs, and the Last Conversation |
+
+**差异（16）** —— 前 4 条是腾讯，9 条 Netflix，3 条动画：
+
+| id | 英文 |
+|---|---|
+| tencent-ye-wenjie | Ye Wenjie's Red Coast Years |
+| tencent-shi-qiang | Shi Qiang's Screen Time |
+| tencent-mu-xing | Mu Xing and Other Series Originals |
+| tencent-guzheng | Staging Operation Guzheng |
+| netflix-five | The Oxford Five Replace Wang Miao |
+| netflix-auggie | Auggie and the Nanofibres |
+| netflix-jin-cheng | Jin Cheng: Wang Miao and Cheng Xin Combined |
+| netflix-game | Adapting the Three-Body Game |
+| netflix-sophon | The Look of Sophon |
+| netflix-wallfacer | Where the Wallfacer Plot Sits |
+| netflix-will | Will Downing's Thread |
+| netflix-ye-wenjie | Ye Wenjie and the Cultural Revolution |
+| animation-style | The Style Choices of My Three Body |
+| animation-compact | The Animated Compressed Cut |
+| animation-voice | Voice Acting and Dialogue |
+| netflix-trisolaris | Depicting the Trisolaran World |
+
+### 3.2.3 界面接线
+
+**方案审核时发现三处前提错误，实施前已修正**：
+
+1. **路线数据来自 `data.guides` 而非 `data.paths`**。客户端 `data.paths` 零使用；
+   `guides` 是 `engine.pathGuide()` 从 `PATHS` 派生的。
+2. **`pathGuide` 显式列字段**（`id/icon/name/blurb/steps`），新增的 `nameEn`
+   **不会自动透传**，必须同步改 `engine.js`。
+3. **`p.name` 的 6 处里只有 1 处是路线**，其余是地点（2 处）、模拟预设（2 处）、
+   主题人物（1 处）。按 `p.name` 盲改会误伤。
+
+正确的改动点：
+
+| 位置 | 改动 |
+|---|---|
+| `engine.pathGuide` | 透传 `nameEn: path.nameEn` |
+| `GuideTab` 路线标题 | `g.name` → `labelOf(g,'name','nameEn')` |
+| 主题标签页标题 | `th.title` → `labelOf(th,'title','titleEn')` |
+| 游戏标签页关卡标题 | `g.title` → `labelOf(g,'title','titleEn')` |
+| `DiffTab` 主题 | `d.topic` → `labelOf(d,'topic','topicEn')`，**两处**（列表 + 并排） |
+
+另外 `OverviewTab` 里也有一处主题列表（`th.title`），需一并处理。
+
+### 3.2.4 验证方式
+
+1. 自检：四类数据每条都有非 CJK 的英文名
+2. 自检：四个渲染点都走 `labelOf`
+3. 自检：无残留的裸字段（`p.name` / `th.title` / `g.title` / `d.topic`）
+4. 自检：中文名未被改动（回归）
+5. 自检：`labelOf` 对四类都能正确切换
+
+## 3.3 审核方案
+
+**问题一：引文 textEn 只有 5/30，为什么不一起做？**
+引文是**原著原文**。翻译它们是「把刘慈欣的句子译成英文」——但英译本已有官方译文
+（Ken Liu / Joel Martinsen），自行翻译会与官方译本冲突，而且我无法核实官方措辞。
+
+**修正**：引文英译**不做**，并在文档里写明原因。现有 5 条大概是本来就有的官方译文。
+这是与「专名照抄英译本」一致的克制。
+
+**问题二：38 条译名会不会译错？**
+专名（Wallfacer、Dark Forest、Operation Guzheng、Sophon、Trisolaran）有定译必须照抄。
+其余是描述性短语，直译风险低。
+
+**修正**：专名严格照抄；文档注明「非官方译本」。
+
+**问题三：`labelOf` 够用吗？**
+它是 `(record, zhField, enField)` 通用函数，四类都能用。
+
+**修正**：直接用，不新增辅助函数。如果发现某类需要特殊处理，再单独加。
+
+**问题四：会不会破坏中文界面？**
+`labelOf` 在中文时返回原字段。
+
+**修正**：加中文回归断言。
+
+**审核结论**：方案可行。关键约束是**专名照抄**、**不做引文翻译**、
+**四个渲染点全覆盖**（DiffTab 有两处）。
+
+## 3.4 实施记录
+
+**方案的三处前提错误，全部在实施前核实出来**（见 3.2.3 的修正说明）。
+这是本轮第二次靠「先查再改」避免了错误改动——上一次是 `WORK_TIER` 镜像。
+
+**38 条译名用脚本批量插入**。理由与上一轮补事件英文名相同：38 处手工编辑
+就是 38 次漏逗号的机会，而插入点是机械的。脚本幂等，已有字段则跳过。
+
+**改动清单**：
+
+| 文件 | 改动 |
+|---|---|
+| `data/plot.js` | PATHS 加 `nameEn`(5)、THEMES 加 `titleEn`(8)、GAME_LEVELS 加 `titleEn`(9)、DIFFERENCES 加 `topicEn`(16) |
+| `engine.js` | `pathGuide` 显式透传 `nameEn` |
+| `client.js` | 5 处渲染点改走 `labelOf`（GuideTab、主题两处、GameTab、DiffTab 两处） |
+| `selfcheck.mjs` | 22 项断言 |
+
+**一处刻意的克制：引文英译不做。**
+
+`QUOTES` 的 `textEn` 只有 5/30。但这些是**刘慈欣的原句**，英译本已有官方译文
+（Ken Liu / Joel Martinsen）。自行翻译会与官方译本冲突，而我无法核实官方措辞——
+上一轮三位配角的事实问题已经证明了「无法核实就不该编」。
+
+所以引文英译保持 5/30，并在自检里写成一条**断言**：
+
+```js
+assert(quoteEn < D.QUOTES.length, `引文英译仍不完整（${quoteEn}/${D.QUOTES.length}），这是有意的`)
+```
+
+这样将来若有人误以为这是遗漏而补上机翻，断言会提醒他这是决定而非缺口。
+
+## 3.5 结果审核
+
+| 验收项 | 结果 |
+|---|---|
+| 路线 5/5 有英文名 | ✅ |
+| 主题 8/8 | ✅ |
+| 游戏关 9/9 | ✅ |
+| 差异 16/16 | ✅ |
+| 专名照抄英译本 | ✅ Cosmic Sociology / Dark Forest / Wallfacer / Operation Guzheng |
+| `pathGuide` 透传 nameEn | ✅ 断言覆盖 |
+| 四个渲染点走 labelOf | ✅ 5 处（DiffTab 有两处） |
+| 无残留裸字段 | ✅ 断言 3 条 |
+| 中文名未被改动 | ✅ |
+| 引文英译保持不做 | ✅ 写成断言记录决定 |
+| 自检 | ✅ 1040 项通过（新增 22） |
+| **真实面板切英文看四处** | ⏳ 待用户确认 |
+
+**累计英文覆盖（本轮结束后）**：
+
+| 维度 | 覆盖 |
+|---|---|
+| 人物 / 技术 / 地点 / 术语 / 阵营 / 作品 | ✅ 全 |
+| 纪元 / 事件 | ✅ 上一轮补全 |
+| **路线 / 主题 / 游戏关 / 差异** | ✅ **本项补全** |
+| 引文 | ⚠️ 5/30（有意，官方译本已有） |
+| 所有正文（details/desc/blurb…） | ❌ 未做（明确的设计边界） |

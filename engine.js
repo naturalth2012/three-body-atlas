@@ -690,6 +690,9 @@ export function pathGuide(options = {}) {
     id: path.id,
     icon: path.icon,
     name: path.name,
+    // Listed explicitly, so a new field on PATHS does not reach the panel on its
+    // own — the English name has to be carried through by hand.
+    nameEn: path.nameEn || '',
     blurb: path.blurb,
     steps: path.steps.map((step, index) => {
       const work = WORK_BY_ID[step.work]

@@ -1406,8 +1406,62 @@ console.log('\n## 阅读进度与自动剧透')
     '进度控件不引入章节粒度（跨版本不一致）')
 }
 
-console.log('\n## 全局搜索')
-// The engine and the route existed for a year while the panel only ever fetched
+console.log('\n## 名称类英译')
+// Eras and events were the navigation layer; these four are the content layer.
+// Without them an English reader opens Themes and sees eight Chinese titles.
+{
+  const CJK = /[\u4e00-\u9fa5]/
+  const groups = [
+    ['路线', D.PATHS, 'nameEn'],
+    ['主题', D.THEMES, 'titleEn'],
+    ['游戏关', D.GAME_LEVELS, 'titleEn'],
+    ['差异', D.DIFFERENCES, 'topicEn'],
+  ]
+  for (const [label, list, field] of groups) {
+    const missing = list.filter((x) => !x[field] || CJK.test(x[field]))
+    assert(missing.length === 0,
+      `${label}都有英文名${missing.length ? '：缺 ' + missing.map((x) => x.id).join(',') : ''}`)
+  }
+
+  // Proper nouns must follow the English editions rather than invention.
+  const hardcore = D.PATHS.find((p) => p.id === 'hardcore')
+  assert(/Cosmic Sociology/.test(hardcore.nameEn), '路线用 Cosmic Sociology（英译本定译）')
+  const darkForest = D.THEMES.find((t) => t.id === 'dark-forest-chain')
+  assert(/Dark Forest/.test(darkForest.titleEn) && /Chain of Suspicion/.test(darkForest.titleEn),
+    '主题用 Dark Forest / Chain of Suspicion')
+  const wallfacer = D.THEMES.find((t) => t.id === 'wallfacer-deception')
+  assert(/Wallfacer/.test(wallfacer.titleEn), '主题用 Wallfacer（英译本定译）')
+  const guzheng = D.DIFFERENCES.find((d) => d.id === 'tencent-guzheng')
+  assert(/Operation Guzheng/.test(guzheng.topicEn), '差异用 Operation Guzheng')
+
+  // pathGuide lists its fields explicitly, so nameEn has to be carried by hand.
+  const guides = E.pathGuide()
+  const guideMissing = guides.filter((g) => !g.nameEn)
+  assert(guideMissing.length === 0,
+    `pathGuide 透传 nameEn${guideMissing.length ? '：缺 ' + guideMissing.map((g) => g.id).join(',') : ''}`)
+
+  // All four render sites go through labelOf, and no bare field is left behind.
+  assert(/labelOf\(g, 'name', 'nameEn'\)/.test(client), '入门指南路线标题走 labelOf')
+  assert(/labelOf\(th, 'title', 'titleEn'\)/.test(client), '主题标题走 labelOf')
+  assert(/labelOf\(l, 'title', 'titleEn'\)/.test(client), '游戏关标题走 labelOf')
+  assert(/labelOf\(d, 'topic', 'topicEn'\)/.test(client), '差异主题走 labelOf')
+  assert((client.match(/labelOf\(d, 'topic', 'topicEn'\)/g) || []).length >= 2,
+    'DiffTab 两个视图（列表 + 并排）都改了')
+  assert(!/h\('h3', null, th\.title\)/.test(client), '没有残留的裸 th.title')
+  assert(!/h\('h3', null, d\.topic/.test(client), '没有残留的裸 d.topic')
+  assert(!/h\('h4', null, l\.title\)/.test(client), '没有残留的裸游戏关标题')
+
+  // Chinese must be untouched.
+  assert(D.PATHS.every((p) => CJK.test(p.name)), '中文路线名未被改动')
+  assert(D.DIFFERENCES.every((d) => CJK.test(d.topic)), '中文差异标题未被改动')
+
+  // Quotes are deliberately excluded: translating them would invent wording the
+  // official English editions already own. Recorded as a decision, not a gap.
+  const quoteEn = D.QUOTES.filter((q) => q.textEn && !CJK.test(q.textEn)).length
+  assert(quoteEn < D.QUOTES.length, `引文英译仍不完整（${quoteEn}/${D.QUOTES.length}），这是有意的`)
+}
+
+console.log('\n## 全局搜索')// The engine and the route existed for a year while the panel only ever fetched
 // /bundle, so nobody could search. These assertions pin the wiring, not just the
 // component: a search box that ignores the spoiler ceiling would be worse than
 // no search box at all.

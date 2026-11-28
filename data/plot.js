@@ -358,6 +358,7 @@ export const GAME_LEVELS = [
     id: 'game-01',
     order: 1,
     title: '周文王与纣王',
+    titleEn: 'King Wen and King Zhou',
     avatars: ['周文王', '纣王', '追随者'],
     scene: '龟裂的荒原、巨大的金字塔与悬在半空的单摆',
     progress: '首次登录',
@@ -368,6 +369,7 @@ export const GAME_LEVELS = [
     id: 'game-02',
     order: 2,
     title: '墨子与文明的轮回',
+    titleEn: 'Mozi and the Cycle of Civilization',
     avatars: ['墨子', '追随者'],
     scene: '巨大的机械天穹模型与结冰的湖面',
     progress: '第二次登录',
@@ -378,6 +380,7 @@ export const GAME_LEVELS = [
     id: 'game-03',
     order: 3,
     title: '哥白尼与不可解的三体问题',
+    titleEn: 'Copernicus and the Unsolvable Three-Body Problem',
     avatars: ['哥白尼', '教皇', '学者'],
     scene: '中世纪的教堂广场与火刑柱',
     progress: '第三次登录',
@@ -388,6 +391,7 @@ export const GAME_LEVELS = [
     id: 'game-04',
     order: 4,
     title: '牛顿与莱布尼茨',
+    titleEn: 'Newton and Leibniz',
     avatars: ['牛顿', '莱布尼茨'],
     scene: '堆满手稿的书房与窗外的三颗太阳',
     progress: '第四次登录',
@@ -398,6 +402,7 @@ export const GAME_LEVELS = [
     id: 'game-05',
     order: 5,
     title: '冯·诺依曼与秦始皇的人列计算机',
+    titleEn: 'von Neumann and Qin Shi Huang\'s Human Computer',
     avatars: ['冯·诺依曼', '秦始皇', '牛顿'],
     scene: '三千万士兵列成的方阵与飘扬的黑白旗',
     progress: '第五次登录',
@@ -408,6 +413,7 @@ export const GAME_LEVELS = [
     id: 'game-06',
     order: 6,
     title: '爱因斯坦与单摆',
+    titleEn: 'Einstein and the Pendulum',
     avatars: ['爱因斯坦'],
     scene: '空荡的大厅、垂到地面的巨大单摆与小提琴',
     progress: '第六次登录',
@@ -418,6 +424,7 @@ export const GAME_LEVELS = [
     id: 'game-07',
     order: 7,
     title: '三日连珠',
+    titleEn: 'Triple Conjunction',
     avatars: ['爱因斯坦', '追随者'],
     scene: '三颗太阳连成一线，大地开始熔化',
     progress: '第七次登录',
@@ -428,6 +435,7 @@ export const GAME_LEVELS = [
     id: 'game-08',
     order: 8,
     title: '大撕裂',
+    titleEn: 'The Great Rip',
     avatars: ['三体元首'],
     scene: '裂开的行星与喷向太空的岩浆',
     progress: '第八次登录',
@@ -438,6 +446,7 @@ export const GAME_LEVELS = [
     id: 'game-09',
     order: 9,
     title: '舰队启航与最后的对话',
+    titleEn: 'The Fleet Departs, and the Last Conversation',
     avatars: ['三体元首', '智子'],
     scene: '漫天推进尾迹与荒芜的行星地表',
     progress: '最后一次登录',
@@ -451,6 +460,7 @@ export const PATHS = [
     id: 'newbie',
     icon: '🌱',
     name: '第一次进入三体',
+    nameEn: 'First Contact',
     blurb: '按出版顺序走完三部曲，先被悬疑故事抓住，再被宇宙的尺度击中。适合完全没读过、也不打算先看剧的人。',
     steps: [
       { work: 'three-body', why: '第一部是悬疑外壳，人物少、线索清楚，最适合建立世界观并代入角色，也最容易读下去。' },
@@ -462,6 +472,7 @@ export const PATHS = [
     id: 'hardcore',
     icon: '🌌',
     name: '宇宙社会学硬核线',
+    nameEn: 'Cosmic Sociology, Hard Mode',
     blurb: '不追人物，只追设定：公理、猜疑链、技术爆炸、威慑与打击。读完之后再看任何科幻，都会先找一遍坐标。',
     steps: [
       { work: 'three-body', why: '先拿到红岸、智子与三体世界的第一手底牌，后面所有推演才有可以站的地基。' },
@@ -474,6 +485,7 @@ export const PATHS = [
     id: 'characters',
     icon: '💔',
     name: '人物命运线',
+    nameEn: 'Character Fates',
     blurb: '跟着几个人的一生走：叶文洁的火、罗辑的五十四年、程心的两次选择。看这套宇宙如何把一个人变成符号。',
     steps: [
       { work: 'ball-lightning', why: '先看林云与丁仪，理解这套宇宙里的科学家是什么样的人，再进三体就不会觉得他们突然。' },
@@ -486,6 +498,7 @@ export const PATHS = [
     id: 'adaptation',
     icon: '🎬',
     name: '改编对照线',
+    nameEn: 'Book vs Screen',
     blurb: '同一批事件，三种媒介三种取舍。看完这一线，你会明白改编从来不是翻译，而是一次重新下注。',
     steps: [
       { work: 'tencent-series', why: '先看最贴原著的版本，知道标准答案长什么样，后面再判断改了什么就有参照物。' },
@@ -498,6 +511,7 @@ export const PATHS = [
     id: 'philosophy',
     icon: '🕯️',
     name: '哲学向',
+    nameEn: 'Philosophy Track',
     blurb: '把科幻当思想实验来读：生存与道德谁优先，个体能否代表文明，爱在宇宙尺度上是不是奢侈品。',
     steps: [
       { work: 'dark-forest', why: '先接受黑暗森林这个冷酷前提，后面关于道德的争论才有共同地基，否则只是空谈。' },
@@ -512,6 +526,7 @@ export const DIFFERENCES = [
   {
     id: 'tencent-ye-wenjie',
     topic: '叶文洁的红岸往事',
+    topicEn: 'Ye Wenjie\'s Red Coast Years',
     media: '腾讯剧集',
     book: '原著用插叙交代红岸，叶文洁的转变藏在几段冷静的独白里，读者要靠自己拼出她为什么对人性绝望；她的罪与痛始终隔着一段距离，像档案里的记录。',
     screen: '腾讯版把红岸与文革线大幅前置并加厚，用整段篇幅拍批斗、林场与基地生活，青年与老年叶文洁由两位演员接力，几乎成为第一主角，倒计时线索反倒成了副线。',
@@ -520,6 +535,7 @@ export const DIFFERENCES = [
   {
     id: 'tencent-shi-qiang',
     topic: '史强的戏份',
+    topicEn: 'Shi Qiang\'s Screen Time',
     media: '腾讯剧集',
     book: '史强是粗粝的刑警，功能是推动调查、用市井智慧消解汪淼的恐惧，戏份与汪淼大致相当，但始终是个功能性配角，没有家庭与私生活描写。',
     screen: '剧集给他加了家庭线、办案细节与大量生活化台词，把他抬成与汪淼并列的双主角，不少原著里属于汪淼的判断被交给他完成，连幽默感也被放大成叙事调剂。',
@@ -528,6 +544,7 @@ export const DIFFERENCES = [
   {
     id: 'tencent-mu-xing',
     topic: '慕星等剧集原创角色',
+    topicEn: 'Mu Xing and Other Series Originals',
     media: '腾讯剧集',
     book: '原著没有记者慕星，科学边界的调查几乎全靠史强与军方推进，媒体只是模糊的背景噪音，科学家的死也没有变成公共事件，公众始终被隔在真相之外。',
     screen: '慕星作为调查记者被写进主线，用报道与追问把科学家之死串成社会事件，也替观众问出「官方为什么不解释」这类问题，还牵出一条独立的小人物线。',
@@ -536,6 +553,7 @@ export const DIFFERENCES = [
   {
     id: 'tencent-guzheng',
     topic: '古筝行动的呈现',
+    topicEn: 'Staging Operation Guzheng',
     media: '腾讯剧集',
     book: '原著用整整一章推演纳米丝架设、船速与切割角度，冷静得像一份工程报告，也让读者自己面对船上还有无辜者这件事，没有任何人替你做心理准备。',
     screen: '剧集拍了巴拿马运河与巨轮被切成薄片的全过程，视觉冲击很强，但压缩了技术论证，也更明确地拍了船上人员的死亡与汪淼的负罪感。',
@@ -544,6 +562,7 @@ export const DIFFERENCES = [
   {
     id: 'netflix-five',
     topic: '牛津五杰取代汪淼',
+    topicEn: 'The Oxford Five Replace Wang Miao',
     media: 'Netflix 改编',
     book: '汪淼是单一线索人物：一个被倒计时逼疯的纳米科学家，读者跟着他一步步走进真相，他的恐惧与怀疑就是读者的恐惧与怀疑，没有旁支分担。',
     screen: 'Netflix 把这条线拆成五个同学：程慬、奥姬、索尔、威尔、杰克，各自承担原著里不同人物与不同主题，汪淼这个角色在剧里并不存在。',
@@ -552,6 +571,7 @@ export const DIFFERENCES = [
   {
     id: 'netflix-auggie',
     topic: '奥姬与纳米线',
+    topicEn: 'Auggie and the Nanofibres',
     media: 'Netflix 改编',
     book: '纳米材料飞刃是汪淼的成果，古筝行动的切割丝正来自他的研究，他因此背负了间接杀人的重量，也第一次看清自己的技术究竟能做什么、会要谁的命。',
     screen: '奥姬·萨拉查是纳米纤维专家，古筝行动与后来的太空电梯都由她承担；剧集还给她加了信仰与旧日成瘾的背景，让她在科学与良知之间挣扎。',
@@ -560,6 +580,7 @@ export const DIFFERENCES = [
   {
     id: 'netflix-jin-cheng',
     topic: '程慬：汪淼与程心的合体',
+    topicEn: 'Jin Cheng: Wang Miao and Cheng Xin Combined',
     media: 'Netflix 改编',
     book: '程心是《死神永生》的主角，与第一部的汪淼没有交集；三体游戏的玩家是汪淼，程心出场时人类已经进入威慑纪元，两人隔着两个世纪与一场战争。',
     screen: '程慬既是解开三体游戏的物理学家，又被铺成未来执剑人的人选，剧集把「看见真相的人」与「要替人类做选择的人」合并成一个角色。',
@@ -568,6 +589,7 @@ export const DIFFERENCES = [
   {
     id: 'netflix-game',
     topic: '三体游戏的改编',
+    topicEn: 'Adapting the Three-Body Game',
     media: 'Netflix 改编',
     book: '游戏是一个需要注册的 V 装具世界，汪淼在里面经历周文王、墨子、人列计算机，靠一次次死亡与重开自己理解三体世界的物理，没人给他讲解规则。',
     screen: 'Netflix 把它做成更沉浸的 VR：进入即被脱水、被巨日烤焦，游戏里出现一个穿旗袍的女人做引导者，直接用对白向玩家解释三体世界的困境与选择。',
@@ -576,6 +598,7 @@ export const DIFFERENCES = [
   {
     id: 'netflix-sophon',
     topic: '智子的形象',
+    topicEn: 'The Look of Sophon',
     media: 'Netflix 改编',
     book: '智子是看不见的：它以微观粒子形态锁死加速器，只在视网膜上留下倒计时与一行字，恐怖来自无处不在却无法看见，也无法与之对峙。',
     screen: 'Netflix 让智子拥有一个人形化身，穿旗袍、说人话，在游戏与现实中与主角对谈，还承担了大量说明性台词，几乎成了一个常规反派角色。',
@@ -584,6 +607,7 @@ export const DIFFERENCES = [
   {
     id: 'netflix-wallfacer',
     topic: '面壁计划的位置',
+    topicEn: 'Where the Wallfacer Plot Sits',
     media: 'Netflix 改编',
     book: '面壁计划在《黑暗森林》开篇不久就启动，四位面壁者与破壁人的博弈占据全书主体，几乎每一章都在推进这场信息极不对称的智斗，也是全书最好看的部分。',
     screen: '第一季只把面壁计划作为结尾的悬念抛出，索尔被点名为面壁者；真正的四对四博弈留到第二季，用一整季铺垫人类为什么需要谎言，也需要一个骗子。',
@@ -592,6 +616,7 @@ export const DIFFERENCES = [
   {
     id: 'netflix-will',
     topic: '威尔·唐宁线',
+    topicEn: 'Will Downing\'s Thread',
     media: 'Netflix 改编',
     book: '云天明是孤独、怯懦又深情的人，他的大脑被送入三体舰队，后来靠三个童话把光速与黑域的关键情报送回人类，成了两个世界之间唯一的信使。',
     screen: '威尔·唐宁是程慬的同事与暗恋者，癌症晚期，用全部积蓄买下一颗恒星送给她，最后成为只送大脑的阶梯计划候选人，走向与云天明几乎相同的命运。',
@@ -600,6 +625,7 @@ export const DIFFERENCES = [
   {
     id: 'netflix-ye-wenjie',
     topic: '叶文洁与文革起点',
+    topicEn: 'Ye Wenjie and the Cultural Revolution',
     media: 'Netflix 改编',
     book: '叶文洁的父亲在批斗中被打死，是全书的历史起点，也是她背叛人类的心理原点，这条线索决定了整部小说的重量，也决定了读者对她的态度。',
     screen: 'Netflix 保留了批斗与红岸，但把篇幅压到最短，用闪回和台词交代，把重心放在她按下发射键这个动作上，几乎跳过了她在林场的十年。',
@@ -608,6 +634,7 @@ export const DIFFERENCES = [
   {
     id: 'animation-style',
     topic: '《我的三体》的风格取舍',
+    topicEn: 'The Style Choices of My Three Body',
     media: '动画改编',
     book: '原著的语言是冷的、密集的，靠大段推演与设定撑起阅读快感，情绪很少外露，很多震撼要读者自己在脑子里建模，再被那个模型反过来击中。',
     screen: '《我的三体》用方块人与游戏引擎起家，早期画面粗糙，靠分镜、台词与配音的忠实度取胜，后期技术明显成熟，《章北海传》被许多读者视为最贴原著的影像版。',
@@ -616,6 +643,7 @@ export const DIFFERENCES = [
   {
     id: 'animation-compact',
     topic: '动画的紧凑改编',
+    topicEn: 'The Animated Compressed Cut',
     media: '动画改编',
     book: '《黑暗森林》与《死神永生》动辄几十万字，支线极多，庄颜、白蓉与四位面壁者的日常都占了不少篇幅，很多章节看似闲笔其实在铺设定。',
     screen: '动画把主线压成短集：大低谷、末日之战、黑暗战役用蒙太奇与旁白快速推进，省略大量感情线与技术细节，几乎只保留决定命运的那几个瞬间。',
@@ -624,6 +652,7 @@ export const DIFFERENCES = [
   {
     id: 'animation-voice',
     topic: '动画的配音与台词',
+    topicEn: 'Voice Acting and Dialogue',
     media: '动画改编',
     book: '原著有大量冷静的叙述者声音，很多关键信息由旁白交代，读者习惯了被一个声音带着走，也习惯了自己在脑内补上那些看不见的画面。',
     screen: '动画把旁白与角色台词大量保留，甚至直接引用书中句子，配音成为主要表现手段；画面表现力不足时，就靠声音把情绪硬顶上去，效果出乎意料地好。',
@@ -632,6 +661,7 @@ export const DIFFERENCES = [
   {
     id: 'netflix-trisolaris',
     topic: '三体世界的呈现',
+    topicEn: 'Depicting the Trisolaran World',
     media: 'Netflix 改编',
     book: '三体世界通过游戏与智子的讲述间接呈现，读者几乎没见过三体人的样子，恐惧来自想象，也来自那种被凝视却始终看不见对方的处境。',
     screen: 'Netflix 直接拍了三体行星的脱水、巨日与三日凌空，也给三体人设计了集体意识式的呈现方式，把「想象」变成了具体的画面与音效。',
@@ -643,6 +673,7 @@ export const THEMES = [
   {
     id: 'survival-vs-morality',
     title: '生存与道德',
+    titleEn: 'Survival and Morality',
     question: '为了文明的延续，可以牺牲多少人性？',
     summary: '从黑暗战役到掩体纪元，这套宇宙反复问同一件事：当生存与道德冲突，人类该留住哪一样。维德说失去人性会失去很多，失去兽性会失去一切；程心说如果连人都不是了，活下去还有什么意义。小说不做裁判，只把代价一笔笔算给你看。',
     work: 'deaths-end',
@@ -657,6 +688,7 @@ export const THEMES = [
   {
     id: 'wallfacer-deception',
     title: '面壁计划与欺骗',
+    titleEn: 'The Wallfacer Project and Deception',
     question: '当敌人能读取一切，谎言是否成了唯一的诚实？',
     summary: '面壁者是人类第一次把欺骗制度化的尝试：真实计划不能告诉任何人，连自己都要骗过。四人中三人被破壁，唯一站到最后的罗辑靠的不是计谋，而是把整条命押上赌桌的决心。面壁计划真正的遗产，是它教会人类怀疑自己选出的救世主。',
     work: 'dark-forest',
@@ -670,6 +702,7 @@ export const THEMES = [
   {
     id: 'dark-forest-chain',
     title: '黑暗森林与猜疑链',
+    titleEn: 'Dark Forest and the Chain of Suspicion',
     question: '宇宙中的沉默，是礼貌还是恐惧？',
     summary: '两条公理加上猜疑链与技术爆炸，推出一个冷酷结论：任何暴露坐标的文明都会被清理。叶文洁把这条法则交给罗辑，罗辑用它换来半个世纪的和平，也用它亲手点燃了一颗恒星。法则最可怕的地方不是它残忍，而是它可能真的成立。',
     work: 'dark-forest',
@@ -684,6 +717,7 @@ export const THEMES = [
   {
     id: 'love-and-duty',
     title: '爱与责任',
+    titleEn: 'Love and Duty',
     question: '爱是人类的救赎，还是人类最大的弱点？',
     summary: '程心两次站在决定文明命运的位置上，两次都选择了爱：不按威慑开关，不让光速飞船冒险。她的选择让人类失去了太阳系，也让「人」这个词没有在最后一刻变成纯粹的计算。刘慈欣没把她写成罪人，也没写成圣人，只写成一个被推上台的普通人。',
     work: 'deaths-end',
@@ -698,6 +732,7 @@ export const THEMES = [
   {
     id: 'science-and-hubris',
     title: '科学与傲慢',
+    titleEn: 'Science and Hubris',
     question: '当科学被锁死，人类还剩下什么？',
     summary: '智子锁死加速器，等于抽掉了文明向上的阶梯。但小说更狠的一笔是：三体人自己也算不出三体问题，歌者也只是宇宙里的一个清洁工。科学在这套宇宙里从来不是万能的，它只是一种让文明多活一会儿的习惯，以及一种拒绝认命的姿态。',
     work: 'three-body',
@@ -712,6 +747,7 @@ export const THEMES = [
   {
     id: 'time-and-death',
     title: '时间与死亡',
+    titleEn: 'Time and Death',
     question: '如果时间足够长，个体的爱与记忆还剩下什么？',
     summary: '从罗辑五十四年的执剑，到云天明与程心错过的十几万年，这部小说把时间变成最锋利的武器。冬眠、光速飞行、黑域与时间膨胀让相爱的人永远错身；而时间之外的 647 号宇宙，则把整个宇宙的历史压缩成一句往事。',
     work: 'deaths-end',
@@ -726,6 +762,7 @@ export const THEMES = [
   {
     id: 'individual-and-civilization',
     title: '个体与文明',
+    titleEn: 'The Individual and Civilization',
     question: '一个人的选择，能不能代表整个文明？',
     summary: '叶文洁按下发射键时只是一个人，罗辑握住开关时只是一个人，程心拒绝按下时也只是一个人。小说不断把文明的命运压到单个人手上，又不断证明这个人并不比旁人更聪明、更勇敢。文明的坐标系里，个体既是原点，也是随时可以被抹掉的一个点。',
     work: 'deaths-end',
@@ -740,6 +777,7 @@ export const THEMES = [
   {
     id: 'cosmic-scale',
     title: '宇宙的尺度',
+    titleEn: 'The Scale of the Cosmos',
     question: '在宇宙的尺度上，文明的价值由什么决定？',
     summary: '歌者只是路过，随手扔出一片二向箔，像人拍死一只蚊子。太阳系被拍成一张画的过程，在歌者的文明里甚至不值得上报。小说用这个视角把人类的全部历史降格为一粒尘埃，也逼读者回答：如果一切终将被抹平，此刻的挣扎还有没有意义。',
     work: 'deaths-end',

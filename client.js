@@ -1663,7 +1663,7 @@ window.__ModuleLoader__.load({
         d.themes.length
           ? h('div', { className: 'tba-section' }, h('h4', null, t('themesOf')),
             ...d.themes.map((th) => h('div', { key: th.id, className: 'tba-relitem' },
-              h('div', null, h('b', null, th.title), h('small', null, th.question)))))
+              h('div', null, h('b', null, labelOf(th, 'title', 'titleEn')), h('small', null, th.question)))))
           : null,
         d.appearances.length
           ? h('div', { className: 'tba-section' }, h('h4', null, t('appearances')),
@@ -2260,7 +2260,7 @@ window.__ModuleLoader__.load({
         ...levels.map((l) => h('div', { key: l.id, className: 'tba-gamestep' },
           h('div', { className: 'tba-gamenum' }, String(l.order)),
           h('div', { style: { flex: 1, minWidth: 0 } },
-            h('h4', null, l.title),
+            h('h4', null, labelOf(l, 'title', 'titleEn')),
             h('div', { className: 'tba-kv' },
               l.progress ? h('span', null, '🕹️ ' + l.progress) : null,
               l.avatars && l.avatars.length ? h('span', null, '👥 ' + l.avatars.join('、')) : null),
@@ -3323,7 +3323,7 @@ window.__ModuleLoader__.load({
      * ------------------------------------------------------------------ */
     const ThemesTab = ({ data, t, open }) => {
       const cards = (data.themes || []).map((th) => h('div', { key: th.id, className: 'tba-themecard' },
-        h('h3', null, th.title),
+        h('h3', null, labelOf(th, 'title', 'titleEn')),
         th.question ? h('div', { className: 'tba-q' }, th.question) : null,
         th.summary ? h('p', { className: 'tba-p' }, th.summary) : null,
         th.sides && th.sides.length
@@ -3362,7 +3362,7 @@ window.__ModuleLoader__.load({
       const list = media ? data.differences.filter((d) => d.media === media) : data.differences
       const medias = [...new Set(data.differences.map((d) => d.media))]
       const cards = list.map((d) => h('div', { key: d.id, className: 'tba-diffcard' },
-        h('h3', null, d.topic),
+        h('h3', null, labelOf(d, 'topic', 'topicEn')),
         h('div', { className: 'tba-chips', style: { marginBottom: 10 } },
           h('span', { className: 'tba-badge' }, d.media)),
         h('div', { className: 'tba-drow' },
@@ -3378,7 +3378,7 @@ window.__ModuleLoader__.load({
       // Two columns, not three: `impact` is a remark on the gap, not a third
       // version of the scene, so it sits underneath both.
       const sideCards = list.map((d) => h('div', { key: d.id, className: 'tba-diffcard' },
-        h('h3', null, d.topic, h('span', { className: 'tba-badge', style: { marginLeft: 8 } }, d.media)),
+        h('h3', null, labelOf(d, 'topic', 'topicEn'), h('span', { className: 'tba-badge', style: { marginLeft: 8 } }, d.media)),
         h('div', { className: 'tba-sbs' },
           h('div', { className: 'tba-sbs-col' },
             h('div', { className: 'tba-sbs-head' }, t('book')),
@@ -3693,7 +3693,7 @@ window.__ModuleLoader__.load({
 
         ...guides.map((g) => h('div', { key: g.id, className: 'tba-guide' },
           h('div', { className: 'tba-guidehead' },
-            h('h3', null, (g.icon || '') + ' ' + g.name),
+            h('h3', null, (g.icon || '') + ' ' + labelOf(g, 'name', 'nameEn')),
             h('span', { className: 'tba-badge' }, t('guideSteps', { n: g.steps.length }))),
           h('p', { className: 'tba-guideblurb' }, g.blurb),
           h('div', { className: 'tba-guidesteps' },
