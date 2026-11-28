@@ -148,7 +148,7 @@ window.__ModuleLoader__.load({
       noResults: '暂无结果',
 
       dossier: '人物档案',
-      keyRelations: '关键关系',
+      keyRelations: '主要关系',
       relations: '主要关系',
       works: '出场作品',
       appearances: '相关事件',
@@ -432,7 +432,7 @@ window.__ModuleLoader__.load({
       resultCount: '{n} results', clearFilters: 'Clear filters',
       empty: 'Nothing matched', emptyHint: 'Try another keyword or clear the filters.', noResults: 'No results',
       dossier: 'Dossier',
-      keyRelations: 'Key relations',
+      keyRelations: 'Main relations',
       relations: 'Relations', works: 'Works', appearances: 'Events',
       placesOf: 'Places', artifactsOf: 'Technologies', quotesOf: 'Quotes', themesOf: 'Themes',
       fate: 'Fate', alias: 'Aliases', canon: 'Source',
@@ -1402,10 +1402,12 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The few relationships worth showing before the full list.
+     * The first few relationships, surfaced before the full list.
      *
-     * Reuses the relations already on the record — no new data, just the most
-     * connected three, which is what a reader is most likely to follow next.
+     * Named for what it does, not for what would be nice: the data carries no
+     * weight or importance field, so this cannot claim to pick the *most
+     * connected* three. Reordering the source file reorders these, which is
+     * exactly why the name stays literal.
      */
     const topRelations = (relations, count) => {
       const list = Array.isArray(relations) ? relations.slice() : []
@@ -1801,8 +1803,12 @@ window.__ModuleLoader__.load({
             h('p', { key: 'dt' + i, className: 'tba-p', style: { marginTop: 8 } }, chunk)),
           d.fate ? h('p', { className: 'tba-p', style: { marginTop: 8 } },
             h('b', null, t('fate') + '：'), d.fate) : null),
-        // The most connected relationships, surfaced before the full list. It is
+        // The first few relationships, surfaced before the full list. It is
         // the same data, not a second rendering of it: the rows below stay.
+        //
+        // A locked relation must look locked here too — the full list below marks
+        // it with 🔒, and a chip that silently omits that reads as an ordinary
+        // relation the reader is allowed to open.
         d.relations.length ? h('div', { className: 'tba-section' },
           h('h4', null, t('keyRelations')),
           h('div', { className: 'tba-chips' },
@@ -1810,7 +1816,7 @@ window.__ModuleLoader__.load({
               key: 'kr' + r.to,
               className: 'tba-chip',
               onClick: () => onOpen('character', r.to),
-            }, r.name + ' · ' + r.typeLabel)))) : null,
+            }, r.locked ? '🔒 ' + r.name : r.name + ' · ' + r.typeLabel)))) : null,
         h('div', { className: 'tba-section' }, h('h4', null, t('relations')),
           d.relations.length
             ? d.relations.map((r) => h('div', { key: r.to, className: 'tba-relitem' },

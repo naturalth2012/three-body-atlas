@@ -1517,6 +1517,19 @@ console.log('\n## 内容深度')
   assert(top.every((r) => dossier.relations.includes(r)), '关键关系来自已有关系，不是新数据')
   assert(T.topRelations([]).length === 0 && T.topRelations(null).length === 0, '无关系时安全')
 
+  // A locked relation must not look ordinary in the summary chips. The full list
+  // below marks it; a chip that omits the mark reads as something the reader is
+  // allowed to open.
+  assert(/r\.locked \? '🔒 ' \+ r\.name : r\.name/.test(client), '锁定的关键关系显示 🔒')
+  const lockedCase = E.characterDetail('chang-weisi', { maxTier: 1 })
+  assert(lockedCase.relations.some((r) => r.locked), '常伟思在层级 1 确实有锁定关系（断言有实据）')
+
+  // The label must not promise a ranking the data cannot support: there is no
+  // weight field, so this is just the first three.
+  assert(!/最相关|most connected|most important/.test(client), '文案不声称「最相关」')
+  assert(D.CHARACTERS.every((c) => (c.relations || []).every((r) => r.weight === undefined)),
+    '数据里确实没有权重字段（所以不能声称排序）')
+
   // The dossier renders the split paragraphs, not the old single block.
   assert(/\.\.\.splitProse\(d\.details\)\.map/.test(client), '详情页按段渲染 details')
   assert(!/h\('p', \{ className: 'tba-p', style: \{ marginTop: 8 \} \}, d\.details\)/.test(client),
