@@ -1595,6 +1595,16 @@ console.log('\n## URL 状态编码')
   // Encoding must be idempotent on empty state.
   assert(encodeState({}) === '', '空状态编码为空串')
   assert(encodeState(null) === '', 'null 状态编码为空串')
+  // `Number(null)` is 0 and 0 is a legal ceiling: coercing first turned
+  // "not decided yet" into "show only the prelude".
+  assert(encodeState({ manual: true, tier: null }) === '', 'tier 为 null 时不编码（不变成 0）')
+  assert(encodeState({ manual: true, tier: 0 }) === '#tier=0', 'tier 为 0 时正常编码（前史是合法值）')
+
+  // `open` needs the same kind whitelist `tab` has.
+  assert(parseState('#open=whatever:x', []).drawer === null, '未知 kind 的 open 被丢弃')
+  assert(parseState('#open=character:ye-wenjie', []).drawer !== null, '合法 kind 的 open 被接受')
+  assert(parseState('#open=event:red-coast', []).drawer === null,
+    'event 不是可开抽屉的 kind（它去时间线标签页）')
 
   // History policy: tabs replace, drawers push.
   assert(/window\.history\.pushState/.test(client), '打开抽屉用 pushState（返回键退出条目）')
@@ -1743,9 +1753,35 @@ console.log('\n## 全局搜索')// The engine and the route existed for a year w
     '不传 maxTier 等同全开，不会被当成层级 0')
   assert(E.searchAll('').total === 0, '空查询返回空结果')
 
-  // The route has to forward the parameter, or the panel's ceiling is decorative.
+  // The route must forward the parameter, or the panel's ceiling is decorative.
   assert(/searchAll\(p\.get\('q'\) \|\| '', \{ maxTier: p\.get\('maxTier'\) \}\)/.test(indexSrc),
     '/search-all 路由透传 maxTier')
+
+  // Every kind the search can return must lead somewhere. Three of the seven had
+  // no dossier route and fell through to the character route, so a third of the
+  // hits for 「三体」 answered 「没有找到该角色」 with no way to retry.
+  const OPENABLE = ['character', 'place', 'tech', 'glossary']
+  const TABBED = ['event', 'theme', 'work']
+  const searchKinds = [...new Set(E.searchAll('三体', { maxTier: 3 }).groups.map((g) => g.kind))]
+  for (const kind of searchKinds) {
+    assert(OPENABLE.includes(kind) || TABBED.includes(kind),
+      `搜索结果的 ${kind} 有去处（抽屉或标签页）`)
+  }
+  assert(/const tabFor = \{ event: 'timeline', theme: 'themes', work: 'overview' \}\[row\.kind\]/.test(client),
+    '无详情的三类跳转到对应标签页')
+  assert(/const DRAWER_KINDS = \['character', 'place', 'tech', 'glossary'\]/.test(client),
+    '抽屉 kind 有白名单常量')
+
+  // tierOf must read the data for themes and works. Hard-coding MAX_TIER made
+  // 《球状闪电》(tier 0) unreachable by the prelude reader it was meant for.
+  for (const work of D.WORKS) {
+    assert(E.tierOf('work', work) === D.tierOfWork(work.id),
+      `work ${work.id} 的 tier 读自 WORK_TIER`)
+  }
+  for (const theme of D.THEMES) {
+    assert(E.tierOf('theme', theme) === D.tierOfWork(theme.work),
+      `theme ${theme.id} 的 tier 跟随所属作品`)
+  }
 
   // The panel must query that route rather than re-implementing search locally.
   assert(/\/search-all\?q=/.test(client), '面板请求 /search-all 路由')

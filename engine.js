@@ -513,7 +513,13 @@ export function tierOf(kind, record) {
     const t = GLOSSARY_TIER[record.id]
     return typeof t === 'number' ? t : MAX_TIER
   }
-  if (kind === 'theme') return MAX_TIER
+  // A theme is introduced by the book that raises it, so it inherits that
+  // book's ceiling. Returning MAX_TIER made every theme invisible to anyone who
+  // had not chosen "show everything".
+  if (kind === 'theme') return tierOfWork(record.work)
+  // Works carry their own tier in WORK_TIER. Hard-coding MAX_TIER here hid the
+  // prelude from the very readers it was meant for: 《球状闪电》 is tier 0.
+  if (kind === 'work') return tierOfWork(record.id)
   return MAX_TIER
 }
 

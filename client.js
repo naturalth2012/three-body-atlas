@@ -1312,8 +1312,12 @@ window.__ModuleLoader__.load({
       }
       // The ceiling only travels when it was chosen by hand. When it follows
       // reading progress it is the sender's private business.
-      if (state && state.manual && Number.isFinite(Number(state.tier))) {
-        parts.push('tier=' + Number(state.tier))
+      //
+      // Test the raw value, not `Number(state.tier)`: `Number(null)` is 0 and 0
+      // is a legal ceiling, so coercing first turns "not decided yet" into
+      // "show only the prelude".
+      if (state && state.manual && typeof state.tier === 'number' && Number.isFinite(state.tier)) {
+        parts.push('tier=' + Math.min(3, Math.max(0, Math.round(state.tier))))
       }
       return parts.length ? '#' + parts.join('&') : ''
     }
@@ -1341,7 +1345,13 @@ window.__ModuleLoader__.load({
         } else if (key === 'open') {
           const colon = value.indexOf(':')
           if (colon > 0 && colon < value.length - 1) {
-            out.drawer = { kind: value.slice(0, colon), id: value.slice(colon + 1) }
+            const kind = value.slice(0, colon)
+            // Same promise as `tab`: a link from elsewhere must not be able to
+            // open a kind the drawer cannot render. Without this the drawer
+            // asked the character route for an event and showed a dead error.
+            if (DRAWER_KINDS.includes(kind)) {
+              out.drawer = { kind, id: value.slice(colon + 1) }
+            }
           }
         } else if (key === 'tier') {
           // Only plain decimals: `Number('0x10')` is 16 and `Number('1e999')` is
@@ -1411,6 +1421,10 @@ window.__ModuleLoader__.load({
       if (shift) return current === 0 ? total - 1 : -1
       return current === total - 1 ? 0 : -1
     }
+
+    // The kinds the drawer has a route for. Event / theme / work are searched but
+    // shown in their own tab, so they are not openable here.
+    const DRAWER_KINDS = ['character', 'place', 'tech', 'glossary']
 
     const eraLabel = (era) => labelOf(era, 'name', 'nameEn')
     const eventLabel = (event) => labelOf(event, 'title', 'titleEn')
@@ -3609,7 +3623,7 @@ window.__ModuleLoader__.load({
      * of re-implementing `searchAll` in the browser — a second implementation
      * would drift, and the route already applies the spoiler ceiling.
      */
-    const SearchBar = ({ t, tier, onOpen }) => {
+    const SearchBar = ({ t, tier, onOpen, onGo }) => {
       const [query, setQuery] = React.useState('')
       const [results, setResults] = React.useState(null)
       const [open, setOpen] = React.useState(false)
@@ -3669,6 +3683,16 @@ window.__ModuleLoader__.load({
       const close = () => { setOpen(false); setCursor(0) }
       const pick = (row) => {
         if (!row) return
+        // Only four kinds have a dossier route. The other three used to fall
+        // through to the character route and come back as 「没有找到该角色」 with
+        // no way to retry — 31% of the hits for 「三体」. Send those to the tab
+        // that actually shows them instead.
+        const tabFor = { event: 'timeline', theme: 'themes', work: 'overview' }[row.kind]
+        if (tabFor) {
+          onGo(tabFor)
+          close()
+          return
+        }
         onOpen(row.kind, row.id)
         close()
       }
@@ -4175,7 +4199,10 @@ window.__ModuleLoader__.load({
           return {}
         }
       })
-      const [manual, setManual] = React.useState(() => readPref(PREF_TIER_MANUAL, '0') === '1')
+      // A link that names a ceiling was written on purpose, so it counts as a
+      // manual pick — otherwise reading progress would quietly override it.
+      const [manual, setManual] = React.useState(() =>
+        initialHash.tier !== null || readPref(PREF_TIER_MANUAL, '0') === '1')
       // Default to "everything visible": a first-time reader should not meet a
       // wall of locks. The picker narrows it, and the choice is remembered.
       //
@@ -4183,6 +4210,10 @@ window.__ModuleLoader__.load({
       // manual pick wins from then on, because a control that silently undoes
       // the reader's last action is worse than no automation at all.
       const [tier, setTierState] = React.useState(() => {
+        // The hash outranks everything: the reader followed a link to see a
+        // specific view, and only applying it on `hashchange` meant a first load
+        // silently kept the local ceiling.
+        if (initialHash.tier !== null) return initialHash.tier
         const stored = Number(readPref(PREF_TIER, '3'))
         const remembered = Number.isFinite(stored) ? Math.min(3, Math.max(0, stored)) : 3
         if (readPref(PREF_TIER_MANUAL, '0') === '1') return remembered
@@ -4333,7 +4364,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'tba-sub' }, t('subtitle')),
               h('button', { className: 'tba-chip', style: { marginTop: 8 }, onClick: onBack }, '← ' + t('back')))),
           h('div', { style: { padding: '0 18px 10px' } },
-            h(SearchBar, { t, tier, onOpen: open })),
+            h(SearchBar, { t, tier, onOpen: open, onGo: go })),
           h('div', { className: 'tba-tabs', role: 'tablist' }, ...TAB_GROUPS.map((group) =>
             h('div', { key: group.id, className: 'tba-tabgroup' },
               // A label, not a button: it must never be a target the reader has
