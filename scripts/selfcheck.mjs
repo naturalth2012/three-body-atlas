@@ -1406,6 +1406,69 @@ console.log('\n## 阅读进度与自动剧透')
     '进度控件不引入章节粒度（跨版本不一致）')
 }
 
+console.log('\n## 内容深度')
+// This item is layout only. The constraint is that not one character of the
+// prose changes — no invention, no extra quotation, no quietly added sentence.
+// The assertions below are what keeps that honest.
+{
+  const vm = await import('node:vm')
+  let captured
+  const sandbox = {
+    window: { __ModuleLoader__: { load(entry) { captured = entry } } },
+    console, setTimeout, clearTimeout,
+  }
+  sandbox.globalThis = sandbox
+  vm.createContext(sandbox)
+  vm.runInContext(client, sandbox, { filename: 'client.js' })
+  const T = captured.factory((n) => (n === 'react' ? new Proxy({}, { get: () => () => null }) : undefined)).__test__
+
+  assert(typeof T.splitProse === 'function', 'client.js 导出 splitProse')
+  assert(typeof T.topRelations === 'function', 'client.js 导出 topRelations')
+
+  // Splitting must be lossless for every character.
+  let altered = 0
+  for (const c of D.CHARACTERS) {
+    if (T.splitProse(c.details).join('') !== String(c.details).trim()) altered++
+  }
+  assert(altered === 0, `splitProse 对全部 ${D.CHARACTERS.length} 位人物无损${altered ? '：' + altered + ' 条被改动' : ''}`)
+
+  // And it must actually split the long ones rather than return one block.
+  const longOnes = D.CHARACTERS.filter((c) => (c.details || '').length > 140)
+  const split = longOnes.filter((c) => T.splitProse(c.details).length > 1)
+  assert(split.length === longOnes.length,
+    `长条目都被拆成多段（${split.length}/${longOnes.length}）`)
+
+  // No content may be added: the total length is pinned.
+  const total = D.CHARACTERS.reduce((s, c) => s + (c.details || '').length, 0)
+  assert(total === 9897, `人物 details 总字数未增（基线 9897，实际 ${total}）`)
+
+  // Empty and odd input must be safe.
+  assert(T.splitProse('').length === 0 && T.splitProse(null).length === 0, '空输入返回空数组')
+  assert(T.splitProse('没有句号的句子').join('') === '没有句号的句子', '无标点文本不被吞掉')
+
+  // Key relations are the existing relations, just fewer. The dossier payload is
+  // what the panel actually receives — the raw record's relations carry only a
+  // target id, and the engine resolves the name on the way out.
+  const dossier = E.characterDetail('ye-wenjie')
+  const top = T.topRelations(dossier.relations)
+  assert(top.length === 3, `关键关系取 3 条（实际 ${top.length}）`)
+  assert(top.every((r) => r.name), '关键关系都带名字')
+  assert(top.every((r) => dossier.relations.includes(r)), '关键关系来自已有关系，不是新数据')
+  assert(T.topRelations([]).length === 0 && T.topRelations(null).length === 0, '无关系时安全')
+
+  // The dossier renders the split paragraphs, not the old single block.
+  assert(/\.\.\.splitProse\(d\.details\)\.map/.test(client), '详情页按段渲染 details')
+  assert(!/h\('p', \{ className: 'tba-p', style: \{ marginTop: 8 \} \}, d\.details\)/.test(client),
+    '没有残留的整段渲染')
+  assert(/topRelations\(d\.relations\)/.test(client), '详情页用 topRelations')
+
+  // Both locales name the new section.
+  for (const key of ['keyRelations']) {
+    const hits = (client.match(new RegExp(key + ':', 'g')) || []).length
+    assert(hits >= 2, `${key} 在中英两套文案里都有（找到 ${hits}）`)
+  }
+}
+
 console.log('\n## URL 状态编码')
 // A link has to survive being pasted anywhere. Every malformed value must be
 // dropped rather than thrown, and the reader's private data must never travel.

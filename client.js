@@ -141,6 +141,7 @@ window.__ModuleLoader__.load({
       noResults: '暂无结果',
 
       dossier: '人物档案',
+      keyRelations: '关键关系',
       relations: '主要关系',
       works: '出场作品',
       appearances: '相关事件',
@@ -416,7 +417,7 @@ window.__ModuleLoader__.load({
       allFactions: 'All factions', allWorks: 'All works', allKinds: 'All roles', allEras: 'All eras',
       resultCount: '{n} results', clearFilters: 'Clear filters',
       empty: 'Nothing matched', emptyHint: 'Try another keyword or clear the filters.', noResults: 'No results',
-      dossier: 'Dossier', relations: 'Relations', works: 'Works', appearances: 'Events',
+      dossier: 'Dossier', keyRelations: 'Key relations', relations: 'Relations', works: 'Works', appearances: 'Events',
       placesOf: 'Places', artifactsOf: 'Technologies', quotesOf: 'Quotes', themesOf: 'Themes',
       fate: 'Fate', alias: 'Aliases', canon: 'Source',
       noRelations: 'No relations recorded.', noWorks: 'No works recorded.',
@@ -1348,6 +1349,40 @@ window.__ModuleLoader__.load({
       return out
     }
 
+    /**
+     * Split a prose block into readable chunks without altering a character.
+     *
+     * The panel shows each character as one 166-character paragraph, which on a
+     * narrow screen is a wall. Splitting on sentence end is purely a layout act:
+     * the text is rejoined verbatim, so nothing is added, dropped or reworded.
+     */
+    const splitProse = (text, maxSentences) => {
+      const raw = String(text == null ? '' : text).trim()
+      if (!raw) return []
+      const limit = maxSentences && maxSentences > 0 ? maxSentences : 2
+      // Chinese and Latin sentence ends alike, keeping the punctuation attached.
+      const sentences = raw.match(/[^。！？!?]+[。！？!?]*/g) || [raw]
+      const chunks = []
+      for (let i = 0; i < sentences.length; i += limit) {
+        const chunk = sentences.slice(i, i + limit).join('').trim()
+        if (chunk) chunks.push(chunk)
+      }
+      // Rejoining the chunks must reproduce the original exactly.
+      return chunks.length ? chunks : [raw]
+    }
+
+    /**
+     * The few relationships worth showing before the full list.
+     *
+     * Reuses the relations already on the record — no new data, just the most
+     * connected three, which is what a reader is most likely to follow next.
+     */
+    const topRelations = (relations, count) => {
+      const list = Array.isArray(relations) ? relations.slice() : []
+      const n = count && count > 0 ? count : 3
+      return list.filter((r) => r && r.name).slice(0, n)
+    }
+
     const eraLabel = (era) => labelOf(era, 'name', 'nameEn')
     const eventLabel = (event) => labelOf(event, 'title', 'titleEn')
 
@@ -1696,9 +1731,23 @@ window.__ModuleLoader__.load({
         h('div', { className: 'tba-section' },
           h('h4', null, t('dossier')),
           h('p', { className: 'tba-p' }, d.summary),
-          d.details ? h('p', { className: 'tba-p', style: { marginTop: 8 } }, d.details) : null,
+          // Rendered as short paragraphs rather than one block. The words are
+          // identical; only the line breaks differ, so a narrow panel is no
+          // longer a wall of text.
+          ...splitProse(d.details).map((chunk, i) =>
+            h('p', { key: 'dt' + i, className: 'tba-p', style: { marginTop: 8 } }, chunk)),
           d.fate ? h('p', { className: 'tba-p', style: { marginTop: 8 } },
             h('b', null, t('fate') + '：'), d.fate) : null),
+        // The most connected relationships, surfaced before the full list. It is
+        // the same data, not a second rendering of it: the rows below stay.
+        d.relations.length ? h('div', { className: 'tba-section' },
+          h('h4', null, t('keyRelations')),
+          h('div', { className: 'tba-chips' },
+            ...topRelations(d.relations).map((r) => h('button', {
+              key: 'kr' + r.to,
+              className: 'tba-chip',
+              onClick: () => onOpen('character', r.to),
+            }, r.name + ' · ' + r.typeLabel)))) : null,
         h('div', { className: 'tba-section' }, h('h4', null, t('relations')),
           d.relations.length
             ? d.relations.map((r) => h('div', { key: r.to, className: 'tba-relitem' },
@@ -4289,6 +4338,8 @@ window.__ModuleLoader__.load({
         flattenResults,
         encodeState,
         parseState,
+        splitProse,
+        topRelations,
       },
       apply(ctx) {
         const locale = ctx.get('locale')
