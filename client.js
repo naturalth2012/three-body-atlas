@@ -130,6 +130,13 @@ window.__ModuleLoader__.load({
       globalSearchResults: '共 {n} 条',
       globalSearchMore: '展开其余 {n} 条',
       globalSearchClear: '清除',
+      searchKind_character: '人物',
+      searchKind_place: '地点',
+      searchKind_tech: '技术',
+      searchKind_glossary: '术语',
+      searchKind_event: '事件',
+      searchKind_theme: '议题',
+      searchKind_work: '作品',
       allFactions: '全部阵营',
       allWorks: '全部作品',
       allKinds: '全部身份',
@@ -414,6 +421,13 @@ window.__ModuleLoader__.load({
       globalSearchResults: '{n} results',
       globalSearchMore: 'Show {n} more',
       globalSearchClear: 'Clear',
+      searchKind_character: 'Cast',
+      searchKind_place: 'Places',
+      searchKind_tech: 'Technology',
+      searchKind_glossary: 'Glossary',
+      searchKind_event: 'Events',
+      searchKind_theme: 'Themes',
+      searchKind_work: 'Works',
       allFactions: 'All factions', allWorks: 'All works', allKinds: 'All roles', allEras: 'All eras',
       resultCount: '{n} results', clearFilters: 'Clear filters',
       empty: 'Nothing matched', emptyHint: 'Try another keyword or clear the filters.', noResults: 'No results',
@@ -1438,13 +1452,19 @@ window.__ModuleLoader__.load({
      */
     const flattenResults = (groups) => {
       const rows = []
+      const english = isEnglish(activeLang)
+      // `t` belongs to the component, so build the translator here instead of
+      // closing over it — this function is module-level so it can be tested.
+      const tr = makeTranslator(activeLang, english ? EN : ZH)
       for (const group of groups || []) {
         for (const item of group.items || []) {
           rows.push({
             kind: group.kind,
-            groupLabel: group.label,
+            // The engine's group labels are Chinese. They used to be rendered
+            // verbatim, so an English reader's whole result panel stayed Chinese.
+            groupLabel: tr('searchKind_' + group.kind) || group.label,
             id: item.id,
-            name: item.name || item.nameEn || '',
+            name: (english && item.nameEn) ? item.nameEn : (item.name || item.nameEn || ''),
             summary: item.summary || '',
           })
         }

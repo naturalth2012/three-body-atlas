@@ -1811,6 +1811,30 @@ console.log('\n## 全局搜索')// The engine and the route existed for a year w
   assert(flat.every((r) => typeof r.id === 'string' && typeof r.name === 'string'), '每行都有 id 与名称')
   assert(T.flattenResults([]).length === 0 && T.flattenResults(null).length === 0, '空输入安全')
 
+  // The engine's group labels are Chinese and used to be rendered verbatim, so an
+  // English reader's entire result panel stayed Chinese. Check the values, not
+  // just that the keys exist — that gap is what let this through.
+  {
+    const CJK = /[\u4e00-\u9fa5]/
+    const enAt = client.indexOf('const EN = {')
+    let d = 0
+    let end = enAt
+    for (let i = client.indexOf('{', enAt); i < client.length; i++) {
+      if (client[i] === '{') d++
+      else if (client[i] === '}') { d--; if (d === 0) { end = i; break } }
+    }
+    const enBlock = client.slice(enAt, end)
+    for (const kind of ['character', 'place', 'tech', 'glossary', 'event', 'theme', 'work']) {
+      const key = 'searchKind_' + kind
+      const m = enBlock.match(new RegExp(key + ": '([^']*)'"))
+      assert(m, `英文文案里有 ${key}`)
+      assert(m && !CJK.test(m[1]), `${key} 的英文值不含中文（${m ? m[1] : '缺'}）`)
+    }
+    assert(/makeTranslator\(activeLang/.test(client), 'flattenResults 用当前语言构造翻译器')
+    assert(/tr\('searchKind_' \+ group\.kind\)/.test(client), '分组标题过翻译，不直接渲染引擎中文标签')
+    assert(/\(english && item\.nameEn\)/.test(client), '英文界面下优先用 nameEn')
+  }
+
   // Both locales must name the control.
   for (const key of ['globalSearchPlaceholder', 'globalSearchEmpty', 'globalSearchNoResult',
     'globalSearchResults', 'globalSearchHint', 'globalSearchClear']) {
