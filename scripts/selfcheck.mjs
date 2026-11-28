@@ -1506,6 +1506,13 @@ console.log('\n## 内容深度')
   // Empty and odd input must be safe.
   assert(T.splitProse('').length === 0 && T.splitProse(null).length === 0, '空输入返回空数组')
   assert(T.splitProse('没有句号的句子').join('') === '没有句号的句子', '无标点文本不被吞掉')
+  // The old regex dropped a leading punctuation mark and collapsed the space
+  // between sentences — both broke the "not a character altered" promise.
+  assert(T.splitProse('！开头就是感叹号。第二句。').join('') === '！开头就是感叹号。第二句。',
+    '句首标点不被吞掉')
+  assert(T.splitProse('？问号开头。').join('') === '？问号开头。', '句首问号不被吞掉')
+  assert(T.splitProse('第一句。 第二句。 第三句。').join('') === '第一句。 第二句。 第三句。',
+    '句间空格不被吞掉')
 
   // Key relations are the existing relations, just fewer. The dossier payload is
   // what the panel actually receives — the raw record's relations carry only a
@@ -1812,6 +1819,14 @@ console.log('\n## 全局搜索')// The engine and the route existed for a year w
   assert(/event\.key === 'Escape'/.test(client), 'Esc 关闭')
   assert(/event\.key === 'ArrowDown'/.test(client) && /event\.key === 'ArrowUp'/.test(client), '上下键可移动')
   assert(/role: 'listbox'/.test(client) && /role: 'option'/.test(client), '结果列表有 listbox/option 语义')
+
+  // A single Chinese character matches 210 entries. Rendering them all is slow
+  // and useless, and `globalSearchMore` existed but was never wired up.
+  assert(E.searchAll('的', { maxTier: 3 }).total > 100, '单字查询确实会命中上百条（断言有实据）')
+  assert(/const LIMIT = 50/.test(client), '搜索结果有上限')
+  assert(/\.\.\.shown\.map/.test(client), '渲染用截断后的列表')
+  assert(/t\('globalSearchMore', \{ n: hidden \}\)/.test(client), '展开按钮用了 globalSearchMore 文案')
+  assert(/setCursor\(\(c\) => \(c \+ 1\) % shown\.length\)/.test(client), '键盘导航基于截断后的列表')
 
   // flattenResults is the keyboard sequence; it must be a single flat list.
   assert(typeof T.flattenResults === 'function', 'client.js 导出 flattenResults')

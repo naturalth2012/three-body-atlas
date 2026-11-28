@@ -742,6 +742,8 @@ window.__ModuleLoader__.load({
         .tba-gsearchkind{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary);min-width:32px}
         .tba-gsearchname{flex:none;font-size:13.5px;font-weight:600}
         .tba-gsearchsum{flex:1;min-width:0;font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .tba-gsearchmore{display:block;width:100%;appearance:none;border:0;background:transparent;color:var(--dsw-alias-brand-primary);font-size:12.5px;padding:8px 10px;cursor:pointer;border-radius:8px;text-align:center;font-family:inherit}
+        .tba-gsearchmore:hover{background:var(--dsw-alias-bg-layer-2)}
         .tba-btn{appearance:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 13px;font-size:13px;cursor:pointer;font-family:inherit}
         .tba-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
         .tba-btn:disabled{opacity:.55;cursor:default}
@@ -1391,13 +1393,19 @@ window.__ModuleLoader__.load({
       if (!raw) return []
       const limit = maxSentences && maxSentences > 0 ? maxSentences : 2
       // Chinese and Latin sentence ends alike, keeping the punctuation attached.
-      const sentences = raw.match(/[^。！？!?]+[。！？!?]*/g) || [raw]
+      //
+      // The leading `[。！？!?]+` arm matters: without it a block that *starts*
+      // with punctuation drops that punctuation, which broke the "lossless"
+      // promise this function makes. Whitespace between sentences is kept too,
+      // so joining the chunks reproduces the original exactly.
+      const sentences = raw.match(/^[。！？!?]+|[^。！？!?]+[。！？!?]*\s*/g) || [raw]
       const chunks = []
       for (let i = 0; i < sentences.length; i += limit) {
-        const chunk = sentences.slice(i, i + limit).join('').trim()
+        const chunk = sentences.slice(i, i + limit).join('')
         if (chunk) chunks.push(chunk)
       }
-      // Rejoining the chunks must reproduce the original exactly.
+      // Trailing whitespace on the final chunk is not part of the text.
+      if (chunks.length) chunks[chunks.length - 1] = chunks[chunks.length - 1].replace(/\s+$/, '')
       return chunks.length ? chunks : [raw]
     }
 
@@ -3661,6 +3669,14 @@ window.__ModuleLoader__.load({
       const timer = React.useRef(null)
 
       const rows = React.useMemo(() => flattenResults(results && results.groups), [results])
+      // A single Chinese character can match 210 entries. Rendering them all is
+      // both slow and useless — nobody arrow-keys through two hundred rows — so
+      // the list starts short and grows on request.
+      const [expanded, setExpanded] = React.useState(false)
+      React.useEffect(() => { setExpanded(false) }, [results])
+      const LIMIT = 50
+      const shown = expanded ? rows : rows.slice(0, LIMIT)
+      const hidden = rows.length - shown.length
 
       React.useEffect(() => {
         const onKey = (event) => {
@@ -3724,16 +3740,16 @@ window.__ModuleLoader__.load({
       }
       const onKeyDown = (event) => {
         if (event.key === 'Escape') { close(); return }
-        if (!rows.length) return
+        if (!shown.length) return
         if (event.key === 'ArrowDown') {
           event.preventDefault()
-          setCursor((c) => (c + 1) % rows.length)
+          setCursor((c) => (c + 1) % shown.length)
         } else if (event.key === 'ArrowUp') {
           event.preventDefault()
-          setCursor((c) => (c - 1 + rows.length) % rows.length)
+          setCursor((c) => (c - 1 + shown.length) % shown.length)
         } else if (event.key === 'Enter') {
           event.preventDefault()
-          pick(rows[cursor])
+          pick(shown[cursor])
         }
       }
 
@@ -3762,7 +3778,7 @@ window.__ModuleLoader__.load({
             : !rows.length ? h('div', { className: 'tba-gsearchempty' }, t('globalSearchNoResult'))
               : h(React.Fragment, null,
                 h('div', { className: 'tba-gsearchcount' }, t('globalSearchResults', { n: total })),
-                ...rows.map((row, index) => h('button', {
+                ...shown.map((row, index) => h('button', {
                   key: row.kind + ':' + row.id,
                   className: 'tba-gsearchrow' + (index === cursor ? ' tba-on' : ''),
                   role: 'option',
@@ -3772,7 +3788,13 @@ window.__ModuleLoader__.load({
                 },
                 h('span', { className: 'tba-gsearchkind' }, row.groupLabel),
                 h('span', { className: 'tba-gsearchname' }, row.name),
-                h('span', { className: 'tba-gsearchsum' }, row.summary)))) ) : null)
+                h('span', { className: 'tba-gsearchsum' }, row.summary))),
+                hidden > 0
+                  ? h('button', {
+                    className: 'tba-gsearchmore',
+                    onClick: () => setExpanded(true),
+                  }, t('globalSearchMore', { n: hidden }))
+                  : null) ) : null)
     }
 
     const QuizTab = ({ data, t, tier, onOpen }) => {
