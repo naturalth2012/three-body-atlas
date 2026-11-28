@@ -2,7 +2,21 @@
 //
 // Before this change a headerless local process read the whole dataset. After
 // it, the same request must be refused the way DSH's own routes refuse it.
-const BASE = 'http://127.0.0.1:14246/plugins/three-body-atlas'
+//
+// The port is discovered rather than hard-coded: DSH picks a fresh one per
+// session, and a stale constant makes this script report six failures that are
+// really just "connection refused". Pass a port as argv[2] to pin it.
+const PORT = Number(process.argv[2]) || await (async () => {
+  // Ask the harness which port it is listening on, falling back to the usual one.
+  for (const candidate of [2511, 2070, 14246]) {
+    try {
+      const r = await fetch(`http://127.0.0.1:${candidate}/`, { method: 'HEAD' })
+      if (r.ok || r.status === 401 || r.status === 403) return candidate
+    } catch { /* not listening */ }
+  }
+  return 2511
+})()
+const BASE = `http://127.0.0.1:${PORT}/plugins/three-body-atlas`
 
 let failures = 0
 const check = (label, actual, want) => {
@@ -42,7 +56,7 @@ check('GET /bundle  Sec-Fetch-Site: cross-site',
 
 console.log('')
 console.log('=== 3. DSH 自己的路由做对照 ===')
-const rootStatus = await fetch('http://127.0.0.1:14246/').then((r) => r.status).catch(() => 'ERR')
+const rootStatus = await fetch(`http://127.0.0.1:${PORT}/`).then((r) => r.status).catch(() => 'ERR')
 console.log(`  INFO  GET / （DSH 首页，无 cookie）                        → ${rootStatus}`)
 
 console.log('')
