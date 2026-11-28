@@ -1383,6 +1383,25 @@ window.__ModuleLoader__.load({
       return list.filter((r) => r && r.name).slice(0, n)
     }
 
+    // What Tab can reach inside a modal. `[tabindex]:not([tabindex="-1"])` keeps
+    // the dialog container itself out of the cycle.
+    const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+
+    /**
+     * Where Tab should land inside a modal.
+     *
+     * Returns the index to wrap to, or -1 when the browser's default behaviour is
+     * already right. Keeping it pure means the trap can be tested without a DOM —
+     * and the -1 case is the safety valve: with nothing focusable, Tab must not be
+     * swallowed, or the reader is stuck inside the drawer.
+     */
+    const nextFocusIndex = (current, total, shift) => {
+      if (!Number.isFinite(total) || total <= 0) return -1
+      if (!Number.isFinite(current) || current < 0 || current >= total) return -1
+      if (shift) return current === 0 ? total - 1 : -1
+      return current === total - 1 ? 0 : -1
+    }
+
     const eraLabel = (era) => labelOf(era, 'name', 'nameEn')
     const eventLabel = (event) => labelOf(event, 'title', 'titleEn')
 
@@ -1839,9 +1858,31 @@ window.__ModuleLoader__.load({
           role: 'dialog',
           'aria-modal': 'true',
           'aria-label': t('dossier'),
-          ref: (node) => { if (node && !node.__focused) { node.__focused = true; try { node.focus() } catch { /* ignore */ } } },
+          ref: (node) => {
+            if (!node || node.__focused) return
+            node.__focused = true
+            // Remember what had focus so it can be handed back on close: without
+            // this, closing a dossier drops the reader at the top of the page.
+            try { node.__returnTo = document.activeElement } catch { /* ignore */ }
+            try { node.focus() } catch { /* ignore */ }
+          },
           tabIndex: -1,
           onClick: (e) => e.stopPropagation(),
+          onKeyDown: (e) => {
+            if (e.key === 'Escape') { e.stopPropagation(); onClose(); return }
+            if (e.key !== 'Tab') return
+            const nodes = e.currentTarget.querySelectorAll(FOCUSABLE)
+            // No focusable children: let the browser move focus normally rather
+            // than trapping the reader on a dead element.
+            if (!nodes.length) return
+            const first = nodes[0]
+            const last = nodes[nodes.length - 1]
+            const at = Array.prototype.indexOf.call(nodes, document.activeElement)
+            const wrap = nextFocusIndex(at, nodes.length, e.shiftKey)
+            if (wrap === -1) return
+            e.preventDefault()
+            ;(wrap === 0 ? first : last).focus()
+          },
         },
           h('button', { className: 'tba-drawer-close', onClick: onClose, 'aria-label': t('close') }, '×'),
           payload && !failed ? h('button', {
@@ -2216,6 +2257,18 @@ window.__ModuleLoader__.load({
             className: 'tba-node',
             transform: 'translate(' + node.x + ',' + node.y + ')',
             opacity: dim(node) ? 0.14 : 1,
+            // The graph used to be pointer-only, which left keyboard users unable
+            // to select anyone. Enter selects, Space opens — the same split as
+            // click and double-click.
+            tabIndex: 0,
+            role: 'button',
+            'aria-label': node.label,
+            onKeyDown: (e) => {
+              if (e.key === 'Enter') { e.preventDefault(); setFocus(node.id) }
+              else if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); open('character', node.id) }
+            },
+            onFocus: () => setHover(node),
+            onBlur: () => setHover(null),
             onPointerDown: (e) => onPointerDown(e, node),
             onMouseEnter: () => setHover(node),
             onMouseLeave: () => setHover(null),
@@ -4315,7 +4368,16 @@ window.__ModuleLoader__.load({
           h('div', { className: 'tba-footer' }, t('footer'))),
         drawer && h(Drawer, {
           kind: drawer.kind, id: drawer.id, data, t, tier,
-          onClose: () => setDrawer(null),
+          onClose: () => {
+            // Hand focus back to whatever opened the drawer, so closing does not
+            // dump the reader at the top of the page.
+            try {
+              const back = document.querySelector('.tba-drawer')
+              const target = back && back.__returnTo
+              setDrawer(null)
+              if (target && typeof target.focus === 'function') target.focus()
+            } catch { setDrawer(null) }
+          },
           onOpen: (kind, id) => setDrawer({ kind, id }),
         }))
     }
@@ -4340,6 +4402,7 @@ window.__ModuleLoader__.load({
         parseState,
         splitProse,
         topRelations,
+        nextFocusIndex,
       },
       apply(ctx) {
         const locale = ctx.get('locale')

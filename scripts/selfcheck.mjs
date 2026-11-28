@@ -1406,6 +1406,62 @@ console.log('\n## 阅读进度与自动剧透')
     '进度控件不引入章节粒度（跨版本不一致）')
 }
 
+console.log('\n## 移动端与无障碍')
+// What can be checked statically is checked; what needs a screen reader is
+// stated as untested rather than claimed.
+{
+  const vm = await import('node:vm')
+  let captured
+  const sandbox = {
+    window: { __ModuleLoader__: { load(entry) { captured = entry } } },
+    console, setTimeout, clearTimeout,
+  }
+  sandbox.globalThis = sandbox
+  vm.createContext(sandbox)
+  vm.runInContext(client, sandbox, { filename: 'client.js' })
+  const T = captured.factory((n) => (n === 'react' ? new Proxy({}, { get: () => () => null }) : undefined)).__test__
+
+  assert(typeof T.nextFocusIndex === 'function', 'client.js 导出 nextFocusIndex')
+
+  // The trap must only act at the edges, and must never swallow Tab when there
+  // is nothing focusable — that would strand the reader inside the drawer.
+  assert(T.nextFocusIndex(0, 3, false) === -1, 'Tab 在中间不拦截')
+  assert(T.nextFocusIndex(1, 3, false) === -1, 'Tab 在中间不拦截（第二个）')
+  assert(T.nextFocusIndex(2, 3, false) === 0, 'Tab 在末尾绕回开头')
+  assert(T.nextFocusIndex(0, 3, true) === 2, 'Shift+Tab 在开头绕回末尾')
+  assert(T.nextFocusIndex(1, 3, true) === -1, 'Shift+Tab 在中间不拦截')
+  assert(T.nextFocusIndex(0, 0, false) === -1, '没有可聚焦元素时不拦截（安全阀）')
+  assert(T.nextFocusIndex(-1, 3, false) === -1, '焦点在容器上时不拦截')
+  assert(T.nextFocusIndex(0, NaN, false) === -1, '非法总数不拦截')
+
+  // Drawer semantics.
+  assert(/role: 'dialog'/.test(client), '抽屉有 role=dialog')
+  assert(/'aria-modal': 'true'/.test(client), '抽屉有 aria-modal')
+  assert(/e\.key === 'Escape'/.test(client), '抽屉响应 Esc')
+  assert(/nextFocusIndex\(at, nodes\.length, e\.shiftKey\)/.test(client), '抽屉用 nextFocusIndex 做焦点陷阱')
+  assert(/__returnTo/.test(client), '关闭时归还焦点')
+  assert(/document\.activeElement/.test(client), '记录打开前的焦点元素')
+
+  // The focusable selector must exclude tabindex="-1", or the dialog container
+  // itself joins the cycle.
+  assert(/\[tabindex\]:not\(\[tabindex="-1"\]\)/.test(client), 'FOCUSABLE 排除 tabindex=-1')
+
+  // The graph used to be pointer-only.
+  assert(/role: 'button'[\s\S]{0,200}onKeyDown/.test(client) || /tabIndex: 0,\s*\n\s*role: 'button'/.test(client),
+    '图谱节点可聚焦')
+  assert(/e\.key === 'Enter'\) \{ e\.preventDefault\(\); setFocus/.test(client), '图谱节点 Enter 选中')
+  assert(/e\.key === ' ' \|\| e\.key === 'Spacebar'/.test(client), '图谱节点 Space 打开')
+
+  // Mobile: the drawer should not overflow a narrow screen.
+  assert(/@media \(max-width:720px\)/.test(client), '有窄屏媒体查询')
+  const mediaCount = (client.match(/@media/g) || []).length
+  assert(mediaCount >= 3, `媒体查询至少 3 个（实际 ${mediaCount}）`)
+
+  // Counts, so a regression that strips the attributes is visible.
+  const ariaCount = (client.match(/aria-/g) || []).length
+  assert(ariaCount >= 14, `aria 属性未减少（${ariaCount}）`)
+}
+
 console.log('\n## 内容深度')
 // This item is layout only. The constraint is that not one character of the
 // prose changes — no invention, no extra quotation, no quietly added sentence.
