@@ -123,6 +123,13 @@ window.__ModuleLoader__.load({
       ovSimTeaser: '去三体模拟里看看：三颗恒星如何把一颗行星撕碎。',
 
       searchPlaceholder: '搜索人物、技术、术语、事件… 试试「罗辑」「水滴」「二向箔」',
+      globalSearchPlaceholder: '全库搜索：人物 / 术语 / 事件 / 技术…',
+      globalSearchHint: '按 / 或 Ctrl+K 聚焦，Esc 关闭',
+      globalSearchEmpty: '输入关键词，在所有条目里搜。',
+      globalSearchNoResult: '没有匹配的条目。',
+      globalSearchResults: '共 {n} 条',
+      globalSearchMore: '展开其余 {n} 条',
+      globalSearchClear: '清除',
       allFactions: '全部阵营',
       allWorks: '全部作品',
       allKinds: '全部身份',
@@ -394,6 +401,13 @@ window.__ModuleLoader__.load({
       ovToday: 'One line today',
       ovSimTeaser: 'Try the simulation: watch three suns tear a planet apart.',
       searchPlaceholder: 'Search characters, tech, terms, events… try "Luo Ji" or "sophon"',
+      globalSearchPlaceholder: 'Search everything: characters, terms, events, tech…',
+      globalSearchHint: 'Press / or Ctrl+K to focus, Esc to close',
+      globalSearchEmpty: 'Type a keyword to search every entry.',
+      globalSearchNoResult: 'No matching entries.',
+      globalSearchResults: '{n} results',
+      globalSearchMore: 'Show {n} more',
+      globalSearchClear: 'Clear',
       allFactions: 'All factions', allWorks: 'All works', allKinds: 'All roles', allEras: 'All eras',
       resultCount: '{n} results', clearFilters: 'Clear filters',
       empty: 'Nothing matched', emptyHint: 'Try another keyword or clear the filters.', noResults: 'No results',
@@ -670,6 +684,26 @@ window.__ModuleLoader__.load({
         .tba-input,.tba-select{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;color:var(--dsw-alias-label-primary);padding:8px 11px;font-size:13px;outline:none;font-family:inherit}
         .tba-input:focus,.tba-select:focus{border-color:var(--dsw-alias-brand-primary)}
         .tba-input.tba-grow{flex:1;min-width:200px}
+        /* Global search: a bar above the tab strip, with a floating result
+           panel so it never pushes the tab layout around. */
+        .tba-gsearch{position:relative}
+        .tba-gsearchbar{display:flex;align-items:center;gap:8px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:0 10px;height:38px}
+        .tba-gsearchbar:focus-within{border-color:var(--dsw-alias-brand-primary)}
+        .tba-gsearchicon{font-size:13px;opacity:.65}
+        .tba-gsearchinput{flex:1;appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-primary);font-size:13.5px;outline:none;min-width:0}
+        .tba-gsearchinput::-webkit-search-cancel-button{display:none}
+        .tba-gsearchclear{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:12px;cursor:pointer;padding:2px 4px}
+        .tba-gsearchclear:hover{color:var(--dsw-alias-label-primary)}
+        .tba-gsearchhint{font-size:11.5px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+        @media (max-width:720px){.tba-gsearchhint{display:none}}
+        .tba-gsearchpanel{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 6px);max-height:min(62vh,520px);overflow:auto;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;box-shadow:0 14px 38px rgba(0,0,0,.26);padding:6px}
+        .tba-gsearchcount{padding:6px 10px 4px;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
+        .tba-gsearchempty{padding:16px 12px;font-size:13px;color:var(--dsw-alias-label-tertiary)}
+        .tba-gsearchrow{display:flex;align-items:baseline;gap:9px;width:100%;text-align:left;appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 10px;cursor:pointer}
+        .tba-gsearchrow.tba-on{background:var(--dsw-alias-bg-layer-2)}
+        .tba-gsearchkind{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary);min-width:32px}
+        .tba-gsearchname{flex:none;font-size:13.5px;font-weight:600}
+        .tba-gsearchsum{flex:1;min-width:0;font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .tba-btn{appearance:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 13px;font-size:13px;cursor:pointer;font-family:inherit}
         .tba-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
         .tba-btn:disabled{opacity:.55;cursor:default}
@@ -1241,6 +1275,29 @@ window.__ModuleLoader__.load({
     }
     const eraLabel = (era) => labelOf(era, 'name', 'nameEn')
     const eventLabel = (event) => labelOf(event, 'title', 'titleEn')
+
+    /**
+     * Flatten grouped search results into one list for keyboard navigation.
+     *
+     * The panel renders groups, but ↑/↓ has to walk a single sequence — moving
+     * through a nested structure by index is how focus gets lost. Keeping this
+     * pure means the arrow-key behaviour is testable without a DOM.
+     */
+    const flattenResults = (groups) => {
+      const rows = []
+      for (const group of groups || []) {
+        for (const item of group.items || []) {
+          rows.push({
+            kind: group.kind,
+            groupLabel: group.label,
+            id: item.id,
+            name: item.name || item.nameEn || '',
+            summary: item.summary || '',
+          })
+        }
+      }
+      return rows
+    }
 
     /**
      * Spoiler tier of a work, mirrored from data/spoiler.js.
@@ -3357,6 +3414,130 @@ window.__ModuleLoader__.load({
      * The score is deliberately session-only: this is a self-check, not an exam,
      * and persisting a streak would turn it into one.
      */
+    /**
+     * Global search over every entry.
+     *
+     * Deliberately not a tab: the panel already carries 23 of them, and search
+     * is an entry point rather than a place. It queries the Host route instead
+     * of re-implementing `searchAll` in the browser — a second implementation
+     * would drift, and the route already applies the spoiler ceiling.
+     */
+    const SearchBar = ({ t, tier, onOpen }) => {
+      const [query, setQuery] = React.useState('')
+      const [results, setResults] = React.useState(null)
+      const [open, setOpen] = React.useState(false)
+      const [cursor, setCursor] = React.useState(0)
+      const inputRef = React.useRef(null)
+      // Monotonic request id: a fast typist can have three requests in flight,
+      // and the slowest must not overwrite the newest.
+      const seq = React.useRef(0)
+      const timer = React.useRef(null)
+
+      const rows = React.useMemo(() => flattenResults(results && results.groups), [results])
+
+      React.useEffect(() => {
+        const onKey = (event) => {
+          const typing = /^(INPUT|TEXTAREA)$/.test((event.target && event.target.tagName) || '')
+          if ((event.key === '/' && !typing) || ((event.ctrlKey || event.metaKey) && event.key === 'k')) {
+            event.preventDefault()
+            if (inputRef.current) inputRef.current.focus()
+            setOpen(true)
+          }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [])
+
+      const run = (value) => {
+        const q = String(value || '').trim()
+        if (!q) {
+          setResults(null)
+          return
+        }
+        const mine = ++seq.current
+        setOpen(true)
+        fetch(BASE + '/search-all?q=' + encodeURIComponent(q) + '&maxTier=' + encodeURIComponent(String(tier)), {
+          credentials: 'same-origin',
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((payload) => {
+            if (mine !== seq.current) return
+            setResults(payload)
+            setCursor(0)
+          })
+          .catch(() => {
+            if (mine === seq.current) setResults({ groups: [], total: 0 })
+          })
+      }
+
+      const onChange = (value) => {
+        setQuery(value)
+        if (timer.current) clearTimeout(timer.current)
+        // 220ms: long enough to skip most intermediate keystrokes, short enough
+        // that the panel does not feel laggy.
+        timer.current = setTimeout(() => run(value), 220)
+      }
+      React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+
+      const close = () => { setOpen(false); setCursor(0) }
+      const pick = (row) => {
+        if (!row) return
+        onOpen(row.kind, row.id)
+        close()
+      }
+      const onKeyDown = (event) => {
+        if (event.key === 'Escape') { close(); return }
+        if (!rows.length) return
+        if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          setCursor((c) => (c + 1) % rows.length)
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          setCursor((c) => (c - 1 + rows.length) % rows.length)
+        } else if (event.key === 'Enter') {
+          event.preventDefault()
+          pick(rows[cursor])
+        }
+      }
+
+      const total = results && Number.isFinite(results.total) ? results.total : rows.length
+      const showPanel = open && String(query).trim().length > 0
+
+      return h('div', { className: 'tba-gsearch' },
+        h('div', { className: 'tba-gsearchbar' },
+          h('span', { className: 'tba-gsearchicon' }, '🔍'),
+          h('input', {
+            ref: inputRef,
+            className: 'tba-gsearchinput',
+            type: 'search',
+            value: query,
+            placeholder: t('globalSearchPlaceholder'),
+            'aria-label': t('globalSearchPlaceholder'),
+            onChange: (e) => onChange(e.target.value),
+            onFocus: () => setOpen(true),
+            onKeyDown,
+          }),
+          query ? h('button', { className: 'tba-gsearchclear', onClick: () => { setQuery(''); setResults(null); close() } },
+            t('globalSearchClear')) : null,
+          h('span', { className: 'tba-gsearchhint' }, t('globalSearchHint'))),
+        showPanel ? h('div', { className: 'tba-gsearchpanel', role: 'listbox', 'aria-label': t('globalSearchPlaceholder') },
+          !results ? h('div', { className: 'tba-gsearchempty' }, t('globalSearchEmpty'))
+            : !rows.length ? h('div', { className: 'tba-gsearchempty' }, t('globalSearchNoResult'))
+              : h(React.Fragment, null,
+                h('div', { className: 'tba-gsearchcount' }, t('globalSearchResults', { n: total })),
+                ...rows.map((row, index) => h('button', {
+                  key: row.kind + ':' + row.id,
+                  className: 'tba-gsearchrow' + (index === cursor ? ' tba-on' : ''),
+                  role: 'option',
+                  'aria-selected': index === cursor,
+                  onMouseEnter: () => setCursor(index),
+                  onClick: () => pick(row),
+                },
+                h('span', { className: 'tba-gsearchkind' }, row.groupLabel),
+                h('span', { className: 'tba-gsearchname' }, row.name),
+                h('span', { className: 'tba-gsearchsum' }, row.summary)))) ) : null)
+    }
+
     const QuizTab = ({ data, t, tier }) => {
       const cards = React.useMemo(() => buildCards(data, tier), [data, tier])
       const [index, setIndex] = React.useState(0)
@@ -3870,6 +4051,8 @@ window.__ModuleLoader__.load({
               h('h1', null, t('title')),
               h('div', { className: 'tba-sub' }, t('subtitle')),
               h('button', { className: 'tba-chip', style: { marginTop: 8 }, onClick: onBack }, '← ' + t('back')))),
+          h('div', { style: { padding: '0 18px 10px' } },
+            h(SearchBar, { t, tier, onOpen: open })),
           h('div', { className: 'tba-tabs', role: 'tablist' }, tabs.map(([id, label]) =>
             h('button', {
               key: id,
@@ -3929,6 +4112,7 @@ window.__ModuleLoader__.load({
         pathToMarkdown,
         tierFromProgress,
         buildCards,
+        flattenResults,
       },
       apply(ctx) {
         const locale = ctx.get('locale')

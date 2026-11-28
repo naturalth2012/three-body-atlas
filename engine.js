@@ -9,7 +9,7 @@
 import {
   WORKS, WORK_BY_ID, FACTIONS, FACTIONS_BY_ID, RELATION_TYPES,
   CHARACTERS, CHARACTER_BY_ID,
-  ERAS, ERA_BY_ID, EVENTS,
+  ERAS, ERA_BY_ID, EVENTS, EVENT_BY_ID,
   PLOT, GAME_LEVELS, PATHS, DIFFERENCES, THEMES,
   PLACES, PLACE_BY_ID, TECH, TECH_BY_ID, GLOSSARY, GLOSSARY_BY_ID, QUOTES,
   TIER_LABELS, MAX_TIER, GLOSSARY_TIER, MASKED_FIELDS, tierOfWork, tierOfWorks, maskRecord,
@@ -135,20 +135,44 @@ export function searchCharacters(query = '', options = {}) {
 
 const GROUP_LABELS = { character: '人物', place: '地点', tech: '技术', glossary: '术语', work: '作品', event: '事件', theme: '议题' }
 
-export function searchAll(query = '') {
+export function searchAll(query = '', options = {}) {
   const q = norm(query)
   if (!q) return { groups: [], total: 0 }
+  // The ceiling has to apply here, not in the caller: the route used to ignore
+  // maxTier entirely, so a tier-1 reader searching 程心 got the Death's End
+  // entry back. Filtering at the index keeps every consumer honest.
+  //
+  // The tier is read from the original record, not from the search card: only
+  // character cards carry `firstWork`, and the other kinds expose nothing the
+  // tier can be derived from.
+  const cap = normalizeTier(options.maxTier)
   const hits = INDEX.filter((row) => row.hay.includes(q))
   const byKind = {}
+  let total = 0
   for (const hit of hits) {
     const payload = describe(hit.kind, hit.id)
     if (!payload) continue
+    if (tierOf(hit.kind, rawRecord(hit.kind, hit.id)) > cap) continue
     byKind[hit.kind] = byKind[hit.kind] || []
     byKind[hit.kind].push(payload)
+    total++
   }
   const order = ['character', 'place', 'tech', 'glossary', 'event', 'theme', 'work']
   const groups = order.filter((k) => byKind[k]).map((k) => ({ kind: k, label: GROUP_LABELS[k], items: byKind[k] }))
-  return { groups, total: hits.length }
+  return { groups, total }
+}
+
+/** The source record behind a search hit, for tier derivation. */
+function rawRecord(kind, id) {
+  if (kind === 'character') return CHARACTER_BY_ID[id]
+  if (kind === 'place') return PLACE_BY_ID[id]
+  if (kind === 'tech') return TECH_BY_ID[id]
+  if (kind === 'glossary') return GLOSSARY_BY_ID[id]
+  if (kind === 'event') return EVENT_BY_ID[id]
+  // Themes have no id map; they are a short list, so a scan is fine.
+  if (kind === 'theme') return THEMES.find((t) => t.id === id)
+  if (kind === 'work') return WORK_BY_ID[id]
+  return null
 }
 
 /* ------------------------------------------------------------------ *

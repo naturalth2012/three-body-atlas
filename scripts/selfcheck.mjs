@@ -1406,6 +1406,74 @@ console.log('\n## 阅读进度与自动剧透')
     '进度控件不引入章节粒度（跨版本不一致）')
 }
 
+console.log('\n## 全局搜索')
+// The engine and the route existed for a year while the panel only ever fetched
+// /bundle, so nobody could search. These assertions pin the wiring, not just the
+// component: a search box that ignores the spoiler ceiling would be worse than
+// no search box at all.
+{
+  const vm = await import('node:vm')
+  const indexSrc = fs.readFileSync(path.join(root, 'index.js'), 'utf8')
+  let captured
+  const sandbox = {
+    window: { __ModuleLoader__: { load(entry) { captured = entry } } },
+    console, setTimeout, clearTimeout,
+  }
+  sandbox.globalThis = sandbox
+  vm.createContext(sandbox)
+  vm.runInContext(client, sandbox, { filename: 'client.js' })
+  const T = captured.factory((n) => (n === 'react' ? new Proxy({}, { get: () => () => null }) : undefined)).__test__
+
+  // searchAll must honour maxTier — it used to take only a query.
+  const open = E.searchAll('程心', { maxTier: 3 })
+  const closed = E.searchAll('程心', { maxTier: 1 })
+  assert(open.total > 0, '全层级能搜到第三部条目')
+  assert(closed.total === 0, `层级 1 搜不到第三部条目（实际 ${closed.total}）`)
+  // An absent ceiling must mean "no ceiling", not "tier 0".
+  assert(E.searchAll('罗辑').total === E.searchAll('罗辑', { maxTier: 3 }).total,
+    '不传 maxTier 等同全开，不会被当成层级 0')
+  assert(E.searchAll('').total === 0, '空查询返回空结果')
+
+  // The route has to forward the parameter, or the panel's ceiling is decorative.
+  assert(/searchAll\(p\.get\('q'\) \|\| '', \{ maxTier: p\.get\('maxTier'\) \}\)/.test(indexSrc),
+    '/search-all 路由透传 maxTier')
+
+  // The panel must query that route rather than re-implementing search locally.
+  assert(/\/search-all\?q=/.test(client), '面板请求 /search-all 路由')
+  assert(/maxTier: tier/.test(client) || /'&maxTier=' \+ encodeURIComponent\(String\(tier\)\)/.test(client),
+    '面板请求带上当前剧透层级')
+  assert(!/function\s+searchAll/.test(client), '面板不重写一份 searchAll')
+
+  // Debounce and race protection: a fast typist fires several requests.
+  assert(/setTimeout\(\(\) => run\(value\), 220\)/.test(client), '输入有 debounce')
+  assert(/seq\.current/.test(client) && /mine !== seq\.current/.test(client), '有请求竞态保护')
+  assert(/if \(!q\) \{/.test(client), '空查询不发请求')
+
+  // Keyboard access.
+  assert(/event\.key === '\/'/.test(client) && /event\.key === 'k'/.test(client), '/ 与 Ctrl+K 可聚焦')
+  assert(/event\.key === 'Escape'/.test(client), 'Esc 关闭')
+  assert(/event\.key === 'ArrowDown'/.test(client) && /event\.key === 'ArrowUp'/.test(client), '上下键可移动')
+  assert(/role: 'listbox'/.test(client) && /role: 'option'/.test(client), '结果列表有 listbox/option 语义')
+
+  // flattenResults is the keyboard sequence; it must be a single flat list.
+  assert(typeof T.flattenResults === 'function', 'client.js 导出 flattenResults')
+  const flat = T.flattenResults([
+    { kind: 'character', label: '人物', items: [{ id: 'a', name: '甲', summary: 's1' }] },
+    { kind: 'glossary', label: '术语', items: [{ id: 'b', name: '乙', summary: 's2' }, { id: 'c', name: '丙' }] },
+  ])
+  assert(flat.length === 3, 'flattenResults 摊平所有分组')
+  assert(flat[0].kind === 'character' && flat[2].kind === 'glossary', '摊平后保留类型与顺序')
+  assert(flat.every((r) => typeof r.id === 'string' && typeof r.name === 'string'), '每行都有 id 与名称')
+  assert(T.flattenResults([]).length === 0 && T.flattenResults(null).length === 0, '空输入安全')
+
+  // Both locales must name the control.
+  for (const key of ['globalSearchPlaceholder', 'globalSearchEmpty', 'globalSearchNoResult',
+    'globalSearchResults', 'globalSearchHint', 'globalSearchClear']) {
+    const hits = (client.match(new RegExp(key + ':', 'g')) || []).length
+    assert(hits >= 2, `${key} 在中英两套文案里都有（找到 ${hits}）`)
+  }
+}
+
 console.log('\n## 闪卡自测')
 // Cards are generated from the entries, so the quiz cannot drift from the atlas.
 // The rules that keep it honest are testable: no self-revealing stems, exactly

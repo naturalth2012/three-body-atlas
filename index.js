@@ -962,7 +962,7 @@ export function routeTable() {
       counts: counts(),
     }) },
 
-    { kind: 'get', path: ALL_PATH, label: 'three-body-atlas: universal search route', compute: (p) => searchAll(p.get('q') || '') },
+    { kind: 'get', path: ALL_PATH, label: 'three-body-atlas: universal search route', compute: (p) => searchAll(p.get('q') || '', { maxTier: p.get('maxTier') }) },
 
     { kind: 'get', path: DETAIL_PATH, label: 'three-body-atlas: detail route', compute: (p) => characterDetail(p.get('id') || p.get('q') || '', {
       maxTier: p.get('maxTier'),
