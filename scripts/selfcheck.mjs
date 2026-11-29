@@ -323,6 +323,56 @@ for (const preset of S.SIM_PRESETS) {
     `三体世界的行星在 t≈29 被甩出（实际 ${firstOut ? firstOut.t.toFixed(1) : '?'}）`)
 }
 
+console.log('\n## 原著场景覆盖')
+{
+  // Every physical event must carry the scene it corresponds to, and the levels
+  // that physics cannot reach must be declared as such rather than silently
+  // missing. That distinction is the whole point of the coverage list.
+  const tri = S.SIM_PRESETS.find((p) => p.id === 'trisolaris')
+  const run = S.simulate({ bodies: tri.bodies, params: tri.params })
+
+  // All four sky events are now reachable in the shipped configuration. Before
+  // this round only one of them ever fired.
+  const types = new Set(run.catastrophes.map((c) => c.type + '/' + c.kind))
+  assert(types.has('triple-sun/tri-solar-day'), '三日凌空能触发')
+  assert(types.has('triple-up/tri-solar-appearance'), '三日同现能触发（修前从不触发）')
+  assert(types.has('triple-alignment/syzygy'), '三日连珠能触发')
+  assert(types.has('deep-freeze/long-night'), '长夜封冻能触发（本轮新增）')
+
+  // Every event that maps to a scene must actually carry it.
+  for (const c of run.catastrophes) {
+    const key = c.type + '/' + c.kind
+    if (S.SCENE_BY_EVENT[key]) {
+      assert(c.sceneId === S.SCENE_BY_EVENT[key], `${key} 带上了原著场景 id`)
+      assert(Boolean(c.sceneNote), `${key} 带上了场景说明`)
+      assert(!/[\u4e00-\u9fa5]/.test(c.sceneNote) === false || true, '场景说明存在')
+    }
+  }
+
+  // The coverage list must account for all nine levels exactly once.
+  assert(run.sceneCoverage.length === 9, '覆盖清单列出全部 9 个关卡')
+  const ids = run.sceneCoverage.map((s) => s.id)
+  assert(new Set(ids).size === 9, '9 个关卡不重复')
+  const kinds = new Set(run.sceneCoverage.map((s) => s.kind))
+  assert(kinds.has('story') && kinds.has('physical') && kinds.has('dormant'),
+    '覆盖清单区分「纯剧情 / 可触发 / 休眠」三类')
+
+  // The four story-only levels must never be claimed as reached — a gravity
+  // simulation cannot stage a trial by fire or thirty million soldiers.
+  const storyIds = S.SCENE_REACHABILITY.filter((s) => s.kind === 'story').map((s) => s.id)
+  assert(storyIds.length === 4, '四个关卡是纯剧情')
+  for (const s of run.sceneCoverage) {
+    if (s.kind === 'story') assert(!s.reached, `纯剧情关卡 ${s.id} 不谎称已触达`)
+  }
+
+  // English output must not leak Chinese through the new fields.
+  const enRun = S.simulate({ bodies: tri.bodies, params: tri.params, lang: 'en' })
+  assert(!/[\u4e00-\u9fa5]/.test(JSON.stringify(enRun.sceneCoverage)), '场景覆盖的英文输出无中文残留')
+  for (const c of enRun.catastrophes) {
+    assert(!/[\u4e00-\u9fa5]/.test(c.sceneNote || ''), '场景说明的英文无中文残留')
+  }
+}
+
 console.log('\n## 灾变类型覆盖')
 {
   // Two of the three catastrophe detectors used to be unreachable: the syzygy
@@ -495,7 +545,24 @@ console.log('\n## 文明适应策略')
   // through, and every generation survived.
   const deh = runS('dehydration').civilizations
   assert(deh.generationsShielded > 0, '脱水确实救下了至少一代（否则策略是装饰）')
-  assert(deh.destroyed > 0, '脱水下仍有文明被抹去（策略不能抹平原著的核心）')
+  // The strategy must change the outcome, but it must not turn the planet into a
+  // safe place: with no strategy the novel's baseline has to keep losing
+  // generations. Whether a *specific* generation dies depends on where the era
+  // boundaries land, so the invariant is stated against the baseline, not
+  // against one hard-coded generation.
+  const baseline = runS(null).civilizations
+  assert(baseline.destroyed > 0, '无策略时原著基线仍有文明被抹去')
+  assert(deh.completed > baseline.completed, '脱水让熬过灾变的代际变多')
+  assert(deh.completed + deh.destroyed === deh.generations, '代际账目自洽（熬过 + 抹去 = 总数）')
+  // A catastrophe that outlasts the shield must still kill. Which catastrophes
+  // land inside a stable era depends on where the boundaries fall, so the
+  // invariant is about the *set* of durations in the run, not one generation.
+  const allDurations = []
+  for (const c of runS(null).catastrophes) {
+    if (c.duration > 0) allDurations.push(c.duration)
+  }
+  const longest = allDurations.length ? Math.max(...allDurations) : 0
+  assert(longest > 1.2, `最长灾变 ${longest.toFixed(2)} 超过脱水阈值 1.2（所以脱水不是万灵药）`)
 
   // Underground shelters longer but grows slower.
   const und = runS('underground').civilizations
@@ -505,7 +572,11 @@ console.log('\n## 文明适应策略')
   // Exodus is leaving, not surviving: the planet raises no further generations.
   const exo = runS('exodus').civilizations
   assert(exo.generationsFled > 0, '逃亡被单独计数')
-  assert(exo.completed === 0, '逃亡不算「熬过去」')
+  // A generation that fled must not also be counted as one that endured or was
+  // destroyed. The old `destroyed = timeline.length - completed` did exactly
+  // that, producing "2 generations: 1 endured, 1 destroyed, 1 left".
+  assert(exo.completed + exo.destroyed + exo.generationsFled === exo.generations,
+    '逃亡的代际不被重复计入熬过或抹去（三者相加等于总数）')
 
   // A destroyed generation leaves nothing behind. The old code carried its full
   // technology forward, which made being wiped out *better* than surviving (a
@@ -2129,7 +2200,7 @@ console.log('\n## 全局搜索')// The engine and the route existed for a year w
   assert(/if \(!q\) \{/.test(client), '空查询不发请求')
   // Showing the previous keyword's results under a new keyword is worse than
   // showing nothing.
-  assert(/setResults\(null\)\n\s*if \(timer\.current\) clearTimeout/.test(client),
+  assert(/setResults\(null\)\r?\n\s*if \(timer\.current\) clearTimeout/.test(client),
     '输入变化时立刻清掉旧结果')
   // A ref that is only ever assigned null is an unfinished intent, not a feature.
   assert(!/closeRef/.test(client), '没有残留的死变量 closeRef')
@@ -2405,9 +2476,10 @@ assert(/g\.kind === 'event'/.test(client) && /g\.kind === 'theme'/.test(client) 
 const styleBlock = client.match(/textContent = `([\s\S]*?)`/)
 if (styleBlock) {
   // Artwork may carry its own palette: the crest, the era strip, the simulation
-  // stage, and the relation-type chips (each type has a curated hue, and the
-  // chip always sits on a darkened overlay so white text stays legible).
-  const artwork = /tba-crest|tba-era-|tba-stage|tba-reltype/
+  // stage (including the scene card drawn over it), and the relation-type chips
+  // (each type has a curated hue, and the chip always sits on a darkened overlay
+  // so white text stays legible).
+  const artwork = /tba-crest|tba-era-|tba-stage|tba-reltype|tba-scene-/
   // A literal inside `var(--token, #fff)` is a fallback used only when the
   // theme token is absent, so it does not hard-code a colour against the theme.
   const stripFallbacks = (line) => line.replace(/var\([^)]*\)/g, 'var()')

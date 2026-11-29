@@ -343,6 +343,12 @@ window.__ModuleLoader__.load({
       simScale: '视野跨度 {span} 单位',
       simEjected: '{n} 个天体已飞出视野',
       simTrailAll: '显示完整轨迹',
+    simFullscreen: '全屏',
+    simSceneCoverage: '原著场景覆盖',
+    simSceneReached: '本次运行触发了这一幕',
+    simSceneStory: '纯剧情关卡，物理模拟无法呈现',
+    simSceneDormant: '检测已实现，但当前构型够不到触发条件',
+    simSceneMissed: '本次运行未出现',
       allCategories: '全部分类',
       allMedia: '全部改编',
       deterrenceHoldYes: '维持',
@@ -560,6 +566,12 @@ window.__ModuleLoader__.load({
       simScale: 'view span {span} units',
       simEjected: '{n} bodies left the frame',
       simTrailAll: 'full trails',
+    simFullscreen: 'Fullscreen',
+    simSceneCoverage: 'Original-work coverage',
+    simSceneReached: 'this run reached this scene',
+    simSceneStory: 'story-only level; a physics simulation cannot show it',
+    simSceneDormant: 'detector exists, but no shipped configuration reaches it',
+    simSceneMissed: 'did not occur in this run',
       allCategories: 'All categories', allMedia: 'All adaptations',
       deterrenceHoldYes: 'held', deterrenceHoldNo: 'broken',
       deterrenceHumanity: 'Humanity',
@@ -927,6 +939,30 @@ window.__ModuleLoader__.load({
         .tba-stage-cta .tba-btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.24);color:#e6eef8}
         .tba-stage-cta .tba-btn:hover:not(:disabled){border-color:#8fc7f0;color:#bfe2ff}
         .tba-stage svg{display:block;width:100%;height:100%}
+        .tba-stage:fullscreen{border-radius:0;border:0;height:100vh;width:100vw}
+        .tba-stage:fullscreen svg{height:100vh}
+        .tba-scene-card{position:absolute;left:12px;right:12px;bottom:12px;max-width:520px;padding:10px 12px;
+          border-radius:10px;background:rgba(8,13,22,.88);border:1px solid rgba(143,199,240,.28);
+          backdrop-filter:blur(6px);animation:tba-scene-in .22s ease-out}
+        @keyframes tba-scene-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+        .tba-scene-head{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+        .tba-scene-kind{font-size:12px;font-weight:600;color:#ffd27a}
+        .tba-scene-kind[data-severity="lethal"]{color:#ff8f6b}
+        .tba-scene-kind[data-severity="devastating"]{color:#9fd0ff}
+        .tba-scene-kind[data-severity="scorching"]{color:#ffc46b}
+        .tba-scene-t{font-size:11px;color:#7f93ab;font-variant-numeric:tabular-nums}
+        .tba-scene-text{margin:0;font-size:12.5px;line-height:1.55;color:#dbe7f4}
+        .tba-scene-note{margin:6px 0 0;font-size:12px;line-height:1.5;color:#9db3c9;
+          border-top:1px solid rgba(143,199,240,.16);padding-top:6px}
+        .tba-scene-coverage{margin-top:14px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}
+        .tba-scene-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 14px;margin-top:8px}
+        .tba-scene-item{display:flex;gap:7px;align-items:flex-start;font-size:12px;line-height:1.45;padding:3px 0}
+        .tba-scene-item[data-reached="0"]{opacity:.55}
+        .tba-scene-mark{flex:0 0 14px;text-align:center;font-weight:600}
+        .tba-scene-item[data-reached="1"] .tba-scene-mark{color:var(--dsw-alias-state-success-primary)}
+        .tba-scene-item[data-kind="dormant"] .tba-scene-mark{color:#c9a227}
+        .tba-scene-name{color:var(--dsw-alias-label-primary)}
+        .tba-scene-why{color:var(--dsw-alias-label-secondary);font-size:11.5px}
         .tba-stage-meta{position:absolute;left:12px;top:10px;font-size:11.5px;color:#c9d6e6;font-family:ui-monospace,Consolas,monospace;line-height:1.7;text-shadow:0 1px 3px #000}
         .tba-stage-legend{position:absolute;right:12px;top:10px;font-size:11px;color:#a9b8cb;text-align:right;line-height:1.8}
         .tba-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
@@ -2547,6 +2583,27 @@ window.__ModuleLoader__.load({
       const [playing, setPlaying] = React.useState(true)
       const timer = React.useRef(null)
 
+      // Which original-work scene, if any, the current frame is passing through.
+      //
+      // Playback is the only moment the reader is actually watching the sky, so
+      // that is when the passage is worth showing. It is derived from the frame
+      // index rather than pushed into state, so scrubbing works the same way as
+      // letting it play.
+      const activeScene = React.useMemo(() => {
+        if (!result || !result.frames || !result.catastrophes) return null
+        const f = result.frames[frame]
+        if (!f) return null
+        const hit = result.catastrophes.find((c) => {
+          if (!c.sceneId) return false
+          const start = c.t
+          const end = c.end !== undefined && c.end !== null ? c.end : c.t
+          // A moment-long event would flash past between frames, so give every
+          // event a small window to be visible at 25 fps.
+          return f.t >= start - 0.05 && f.t <= end + 0.05
+        })
+        return hit || null
+      }, [result, frame])
+
       React.useEffect(() => {
         setFrame(0); setPlaying(true)
       }, [result])
@@ -2786,6 +2843,19 @@ window.__ModuleLoader__.load({
           result.metrics.ejected.length
             ? h('div', { className: 'tba-stage-meta', style: { left: 'auto', right: 12, top: 'auto', bottom: 10 } },
               t('simEjected', { n: result.metrics.ejected.length }))
+            : null,
+          // The passage the current frame is passing through. Shown during
+          // playback so the sky and the text are read together.
+          activeScene
+            ? h('div', { className: 'tba-scene-card', key: activeScene.t },
+              h('div', { className: 'tba-scene-head' },
+                h('span', { className: 'tba-scene-kind', 'data-severity': activeScene.severity },
+                  activeScene.kindLabel || activeScene.kind),
+                h('span', { className: 'tba-scene-t' }, 't=' + activeScene.t)),
+              h('p', { className: 'tba-scene-text' }, activeScene.text),
+              activeScene.sceneNote
+                ? h('p', { className: 'tba-scene-note' }, '📖 ' + activeScene.sceneNote)
+                : null)
             : null),
         h('div', { className: 'tba-controls' },
           h('button', { className: 'tba-btn tba-primary', onClick: () => setPlaying((p) => !p) },
@@ -2801,7 +2871,19 @@ window.__ModuleLoader__.load({
             className: 'tba-btn',
             onClick: onToggleTrail,
             'aria-pressed': Boolean(fullTrail),
-          }, (fullTrail ? '◉ ' : '○ ') + t('simTrailAll'))))
+          }, (fullTrail ? '◉ ' : '○ ') + t('simTrailAll')),
+          // Fullscreen. The stage is the thing worth filling the screen, and it
+          // already owns its own background, so nothing else has to change.
+          h('button', {
+            className: 'tba-btn',
+            onClick: () => {
+              const node = stageRef.current
+              if (!node) return
+              if (document.fullscreenElement) document.exitFullscreen()
+              else if (node.requestFullscreen) node.requestFullscreen()
+            },
+            title: t('simFullscreen'),
+          }, '⛶ ' + t('simFullscreen'))))
     }
 
     const EraStrip = ({ eras, t, onSeek, currentTime }) => {
@@ -2937,8 +3019,7 @@ window.__ModuleLoader__.load({
             : h('p', { className: 'tba-kicker' }, t('simNoCats')))
         ,
         h('div', null,
-          h('h3', { className: 'tba-h3sm' }, '🏛️ ' + t('simCivilizations')),
-          h('p', { className: 'tba-kicker' }, civ.headline || ''),
+          h('h3', { className: 'tba-h3sm' }, '🏛️ ' + t('simCivilizations')),          h('p', { className: 'tba-kicker' }, civ.headline || ''),
           civ.generations
             ? h('div', { style: { marginTop: 8 } },
               ...civ.timeline.map((g) => h('div', { key: g.generation, className: 'tba-generation' },
@@ -2957,7 +3038,31 @@ window.__ModuleLoader__.load({
                     't=' + g.start + ' → ' + g.end + '（' + g.duration + '）'
                     + (g.star ? ' · 主星 ' + g.star : '')
                     + (g.endedBy ? ' · 终结于' + g.endedBy : ' · 熬到乱纪元'))))))
-            : null))
+            : null),
+        // Which original-work levels this run reached. The point is to be honest
+        // about the ones physics cannot reach, not to hide them.
+        result.sceneCoverage && result.sceneCoverage.length
+          ? h('div', { className: 'tba-scene-coverage', style: { gridColumn: '1 / -1' } },
+            h('h3', { className: 'tba-h3sm' }, '📖 ' + t('simSceneCoverage')),
+            h('div', { className: 'tba-scene-grid' },
+              ...result.sceneCoverage.map((s) => h('div', {
+                key: s.id,
+                className: 'tba-scene-item',
+                'data-kind': s.kind,
+                'data-reached': s.reached ? '1' : '0',
+              },
+                h('span', { className: 'tba-scene-mark' }, s.reached ? '✓' : (s.kind === 'story' ? '—' : '·')),
+                h('div', null,
+                  h('div', { className: 'tba-scene-name' }, s.label),
+                  h('div', { className: 'tba-scene-why' },
+                    s.reached
+                      ? t('simSceneReached')
+                      : s.kind === 'story'
+                        ? t('simSceneStory')
+                        : s.kind === 'dormant'
+                          ? t('simSceneDormant')
+                          : t('simSceneMissed')))))))
+          : null)
     }
 
     /* ------------------------------------------------------------------ *

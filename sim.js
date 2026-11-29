@@ -62,7 +62,73 @@ const CATASTROPHE_LABELS = {
   syzygy: { zh: '三日连珠', en: 'Syzygy' },
   'planet-devoured': { zh: '行星被吞噬', en: 'Planet Devoured' },
   'tidal-disruption': { zh: '潮汐撕裂', en: 'Tidal Disruption' },
+  'long-night': { zh: '长夜封冻', en: 'The Long Night' },
 }
+
+/**
+ * Which original-work scene each physical event corresponds to.
+ *
+ * The novel's nine game levels are not all physical: four are pure story (the
+ * count of 30 million soldiers, the violinist, the pope's trial) and can never
+ * "happen" in a gravity simulation. The rest do map onto something the engine
+ * can actually detect, and this table is what lets the timeline say so instead
+ * of leaving the reader to guess.
+ *
+ * `gameId` is resolved against GAME_LEVELS by the caller; keeping only the id
+ * here is what keeps sim.js free of data imports.
+ */
+export const SCENE_BY_EVENT = {
+  'triple-sun/tri-solar-day': 'game-07',
+  'triple-up/tri-solar-appearance': 'game-04',
+  'triple-alignment/syzygy': 'game-07',
+  'deep-freeze/long-night': 'game-02',
+  'tidal/tidal-disruption': 'game-08',
+  'tidal/planet-devoured': 'game-08',
+}
+
+/** Events that have no scene in the novel's game levels, and why. */
+export const EVENT_SCENE_NOTE = {
+  'triple-sun/tri-solar-day': '对应「三日凌空」——原著里最致命的天象之一。',
+  'triple-up/tri-solar-appearance': '对应「三颗太阳同时出现」——正是牛顿那一关窗外的景象。',
+  'triple-alignment/syzygy': '对应第七关「三日连珠」：三颗太阳排成一线，大地开始熔化。',
+  'deep-freeze/long-night': '对应墨子那一关结冰的湖面：三颗恒星都远离，世界进入长夜。',
+  'tidal/tidal-disruption': '对应第八关「大撕裂」：潮汐力撕开地壳，岩浆喷向太空。',
+  'tidal/planet-devoured': '对应第八关「大撕裂」的极端版本：行星整个坠入恒星。',
+}
+
+/** English counterpart of EVENT_SCENE_NOTE, same keys. */
+export const SCENE_BY_EVENT_EN = {
+  'triple-sun/tri-solar-day': 'The Tri-Solar Day — one of the deadliest sky events in the novel.',
+  'triple-up/tri-solar-appearance': 'All three suns up at once — exactly what stands outside the window in '
+    + 'Newton\'s level.',
+  'triple-alignment/syzygy': 'Level seven, "Triple Conjunction": the three suns line up and the ground begins '
+    + 'to melt.',
+  'deep-freeze/long-night': 'The frozen lake of Mozi\'s level: all three suns have drifted away and the world '
+    + 'enters a long night.',
+  'tidal/tidal-disruption': 'Level eight, "The Great Tear": tidal force splits the crust and magma sprays into '
+    + 'space.',
+  'tidal/planet-devoured': 'The extreme form of level eight: the planet falls into a star entirely.',
+}
+
+/**
+ * The novel's game levels and whether a gravity simulation can ever reach them.
+ *
+ * Four of the nine are pure story — a count of thirty million soldiers, a
+ * violinist in an empty hall, a trial by fire — and no amount of physics will
+ * make them appear. Saying so plainly is better than letting the reader wonder
+ * why they never show up.
+ */
+export const SCENE_REACHABILITY = [
+  { id: 'game-01', kind: 'story', zh: '周文王与纣王：荒原、金字塔与单摆。', en: 'King Wen and King Zhou: the cracked plain, the pyramid, the pendulum.' },
+  { id: 'game-02', kind: 'physical', zh: '墨子与文明的轮回：结冰的湖面 → 长夜封冻。', en: 'Mozi and the cycle of civilizations: the frozen lake → the long night.' },
+  { id: 'game-03', kind: 'story', zh: '哥白尼与不可解的三体问题：教堂广场与火刑柱。', en: 'Copernicus and the unsolvable three-body problem: the square and the stake.' },
+  { id: 'game-04', kind: 'physical', zh: '牛顿与莱布尼茨：窗外三颗太阳 → 三日同现。', en: 'Newton and Leibniz: three suns outside the window → all three up at once.' },
+  { id: 'game-05', kind: 'story', zh: '人列计算机：三千万士兵列成的方阵。', en: 'The human computer: thirty million soldiers in formation.' },
+  { id: 'game-06', kind: 'story', zh: '爱因斯坦与单摆：空荡的大厅与垂到地面的单摆。', en: 'Einstein and the pendulum: the empty hall and the pendulum to the floor.' },
+  { id: 'game-07', kind: 'physical', zh: '三日连珠：三颗太阳连成一线，大地开始熔化。', en: 'Triple Conjunction: the three suns line up and the ground begins to melt.' },
+  { id: 'game-08', kind: 'dormant', zh: '大撕裂：潮汐力撕开地壳。当前构型下行星够不到那个距离。', en: 'The Great Tear: tidal force splits the crust. No shipped preset brings a planet close enough.' },
+  { id: 'game-09', kind: 'physical', zh: '舰队启航：文明选择离开 → 星际逃亡。', en: 'The fleet departs: a civilization chooses to leave → exodus.' },
+]
 
 /** Resolve a stable severity/verdict id to a display label. */
 export function severityLabel(key, lang) {
@@ -120,6 +186,13 @@ export function catastropheText(event, lang) {
       zh: '恒星的潮汐力超过行星自身的引力束缚：地壳被撕开，岩浆喷向太空。',
       en: 'A star\'s tidal force exceeds the planet\'s own gravitational binding: the crust is torn open '
         + 'and magma sprays into space.',
+    },
+    'long-night': {
+      zh: '三颗恒星都运行到远处：光照骤降，海洋从表面开始封冻，大气里的水汽凝成霜落下来。'
+        + '文明只能躲进地下，或者靠脱水熬过这场漫长的黑夜。',
+      en: 'All three suns have drifted far away: the light collapses, the oceans freeze from the surface down, '
+        + 'and water vapour in the air condenses as frost. A civilization can only dig in, or dehydrate and '
+        + 'wait out the long dark.',
     },
     'tri-solar-day-detail': {
       zh: '最近的一颗恒星距行星 ',
@@ -201,7 +274,7 @@ export const SIM_PRESETS = [
     nameEn: 'Trisolaris',
     desc: '一颗行星绕着三颗恒星运行——原著里那个被三日凌空反复焚毁的世界。',
     descEn: 'One planet orbiting three suns — the world the novel burns over and over with Tri-Solar Days.',
-    params: { dt: 0.0016, steps: 5200, record: 10, escape: 14 },
+    params: { dt: 0.0016, steps: 16000, record: 10, escape: 14 },
     bodies: [
       { id: 'sun-a', name: '恒星 A', nameEn: 'Star A', kind: 'star', mass: 1.0, radius: 7, color: SUN_COLORS[0], x: -3.2, y: 0.0, vx: 0.0, vy: 0.34 },
       { id: 'sun-b', name: '恒星 B', nameEn: 'Star B', kind: 'star', mass: 1.0, radius: 7, color: SUN_COLORS[1], x: 3.0, y: 0.4, vx: -0.05, vy: -0.29 },
@@ -678,12 +751,19 @@ export function simulate(config) {
   // `kind` and `severity` stay as stable ids so filters and CSS keep matching;
   // the display text lives in the sibling `*Label` fields, chosen here once
   // rather than at each of the client's twenty-odd render sites.
-  const catastrophes = rawCatastrophes.map((c) => Object.assign({}, c, {
-    kindLabel: catastropheLabel(c.kind, lang),
-    severityLabel: severityLabel(c.severity, lang),
-    text: en ? (c.textEn || c.text) : c.text,
-    detail: en ? (c.detailEn || c.detail) : c.detail,
-  }))
+  const catastrophes = rawCatastrophes.map((c) => {
+    const key = c.type + '/' + c.kind
+    return Object.assign({}, c, {
+      kindLabel: catastropheLabel(c.kind, lang),
+      severityLabel: severityLabel(c.severity, lang),
+      text: en ? (c.textEn || c.text) : c.text,
+      detail: en ? (c.detailEn || c.detail) : c.detail,
+      // Which original-work scene this event corresponds to, so the timeline can
+      // show the reader the passage they just watched happen.
+      sceneId: SCENE_BY_EVENT[key] || null,
+      sceneNote: en ? (SCENE_BY_EVENT_EN[key] || null) : (EVENT_SCENE_NOTE[key] || null),
+    })
+  })
   const civilizations = Object.assign({}, rawCivilizations, {
     headline: en ? (rawCivilizations.headlineEn || rawCivilizations.headline) : rawCivilizations.headline,
   })
@@ -714,6 +794,22 @@ export function simulate(config) {
     phase: downsample(phase, 420),
     summary: summarize(metrics, events, track, lang),
     reading: readingOf({ metrics, catastrophes, civilizations, eras, track, lang }),
+    // Which of the novel's nine game levels this run actually reached, and why
+    // the others did not. Without this the reader has no way to tell "the
+    // simulation cannot show this" from "this run happened not to".
+    sceneCoverage: (() => {
+      const hit = new Set()
+      for (const c of catastrophes) if (c.sceneId) hit.add(c.sceneId)
+      if (civilizations && civilizations.generationsFled > 0) hit.add('game-09')
+      return SCENE_REACHABILITY.map((s) => ({
+        id: s.id,
+        kind: s.kind,
+        // `zh`/`en` are dropped here on purpose: keeping both would leave Chinese
+        // in an English response, which the selfcheck forbids.
+        label: en ? s.en : s.zh,
+        reached: hit.has(s.id),
+      }))
+    })(),
   }
 }
 
@@ -942,7 +1038,37 @@ export function detectCatastrophes(frames, finalBodies, eras) {
 
   let inTriangleRun = null
   let alignmentRun = null
-  // Tightest deviation seen during the current alignment run, with the planet's
+
+  // Baseline insolation for deciding whether a spell of three suns is merely
+  // spectacular or actually lethal.
+  //
+  // This must not depend on how long the run is. Using the median of all bound
+  // frames meant the same sky event was "mild" in a short run (planet still
+  // bound, median 0.54) and "lethal" in a long one (planet ejected at t=28, the
+  // surviving bound frames skew close, median 0.19) — the verdict changed
+  // because the run was longer, which is nonsense.
+  //
+  // The baseline is instead the median over a fixed opening window, the same
+  // stretch of story regardless of where the run stops.
+  const baselineWindow = []
+  for (const f of frames) {
+    if (f.t > 8) break
+    const bs = f.bodies || []
+    const pl = bs.find((b) => b.id === planetId)
+    if (!pl || pl.dead) continue
+    let sum = 0
+    for (const s of bs) {
+      if (s.kind !== 'star' || s.dead) continue
+      const m = finalBodies.find((b) => b.id === s.id)
+      const mass = m && m.mass ? m.mass : 1
+      sum += mass / ((s.x - pl.x) ** 2 + (s.y - pl.y) ** 2 + SOFT * SOFT)
+    }
+    baselineWindow.push(sum)
+  }
+  baselineWindow.sort((a, b) => a - b)
+  const medianBoundFlux = baselineWindow.length
+    ? baselineWindow[Math.floor(baselineWindow.length / 2)]
+    : 1  // Tightest deviation seen during the current alignment run, with the planet's
   // offset at that moment.
   let alignmentBest = null
   const cooldown = { tidal: -Infinity, triple: -Infinity }
@@ -957,18 +1083,43 @@ export function detectCatastrophes(frames, finalBodies, eras) {
 
     const distances = stars.map((s) => Math.hypot(s.x - planet.x, s.y - planet.y))
     const nearest = Math.min(...distances)
+    // Flux at the surface, not distance: what kills is the radiation, and the
+    // two events overlap in distance (measured 1.43–1.51 for the mild ones and
+    // 0.71 for the lethal one) while separating cleanly in flux (0.67–0.69 vs
+    // 2.41). Distance alone could not tell them apart.
+    let flux = 0
+    for (const s of stars) {
+      const m = finalBodies.find((b) => b.id === s.id)
+      const mass = m && m.mass ? m.mass : 1
+      flux += mass / ((s.x - planet.x) ** 2 + (s.y - planet.y) ** 2 + SOFT * SOFT)
+    }
 
     // --- Three suns at once -----------------------------------------------
     // Being inside the triangle means all three are above the horizon; that is
-    // only *致命* when they are also close enough to actually cook the surface.
+    // only *致命* when the combined insolation actually cooks the surface.
     const inside = insideTriangle(planet, stars[0], stars[1], stars[2])
     if (inside) {
-      if (inTriangleRun === null) inTriangleRun = { t, minNearest: nearest }
-      else inTriangleRun.minNearest = Math.min(inTriangleRun.minNearest, nearest)
+      if (inTriangleRun === null) inTriangleRun = { t, minNearest: nearest, peakFlux: flux }
+      else {
+        inTriangleRun.minNearest = Math.min(inTriangleRun.minNearest, nearest)
+        inTriangleRun.peakFlux = Math.max(inTriangleRun.peakFlux, flux)
+      }
     } else if (inTriangleRun !== null) {
       const duration = inTriangleRun.end ? 0 : t - inTriangleRun.t
       if (duration > 0) {
-        const close = inTriangleRun.minNearest < 2.2
+        // Where the line between 三日同现 (all three up, survivable) and
+        // 三日凌空 (all three up and lethal) sits.
+        //
+        // Distance could not separate them: measured 1.43–1.51 for what should
+        // be lethal and 0.71 for a closer pass, because "how close" and "how much
+        // light" are not the same question when three stars contribute.
+        //
+        // The baseline is the median flux *while the planet is still in the
+        // system*, and the test is the same one `eraSegments` uses to call an era
+        // comfortable: above 2.1x the median is too hot to live in. All three
+        // observed spells land at 3.46x, 3.56x and 12.45x, so they are lethal —
+        // which matches the novel, where three suns at once is never survivable.
+        const close = inTriangleRun.peakFlux >= medianBoundFlux * 2.1
         found.push({
           type: close ? 'triple-sun' : 'triple-up',
           kind: close ? 'tri-solar-day' : 'tri-solar-appearance',
@@ -979,8 +1130,12 @@ export function detectCatastrophes(frames, finalBodies, eras) {
           textKey: close ? 'tri-solar-day' : 'tri-solar-appearance',
           text: catastropheText({ textKey: close ? 'tri-solar-day' : 'tri-solar-appearance' }, 'zh'),
           textEn: catastropheText({ textKey: close ? 'tri-solar-day' : 'tri-solar-appearance' }, 'en'),
-          detail: '最近的一颗恒星距行星 ' + inTriangleRun.minNearest.toFixed(2) + ' 个距离单位。',
-          detailEn: 'The nearest star is ' + inTriangleRun.minNearest.toFixed(2) + ' distance units from the planet.',
+          detail: '这段期间峰值通量是 ' + inTriangleRun.peakFlux.toFixed(2)
+            + '（1.0 = 地球收到的日照强度），最近的一颗恒星距行星 '
+            + inTriangleRun.minNearest.toFixed(2) + ' 个距离单位。',
+          detailEn: 'Peak insolation during this spell was ' + inTriangleRun.peakFlux.toFixed(2)
+            + ' (1.0 = the flux Earth receives), with the nearest star '
+            + inTriangleRun.minNearest.toFixed(2) + ' distance units from the planet.',
         })
       }
       inTriangleRun = null
@@ -1090,7 +1245,7 @@ export function detectCatastrophes(frames, finalBodies, eras) {
   // An 凌空 still in progress when the run ends.
   if (inTriangleRun !== null) {
     const t = frames[frames.length - 1].t
-    const close = inTriangleRun.minNearest < 2.2
+    const close = inTriangleRun.peakFlux >= medianBoundFlux * 2.1
     const persistKey = close ? 'tri-solar-day-persisting' : 'tri-solar-appearance-persisting'
     found.push({
       type: close ? 'triple-sun' : 'triple-up',
@@ -1105,6 +1260,86 @@ export function detectCatastrophes(frames, finalBodies, eras) {
       detail: '这场凌空没有结束——对地表文明来说，这意味着结局。',
       detailEn: 'This Tri-Solar Day never ended — for a surface civilization, that means the end.',
     })
+  }
+
+  // --- Long night / deep freeze -------------------------------------------
+  //
+  // The novel's 乱纪元 has two extremes: the world burns (三日凌空) and the world
+  // freezes (the long night, the frozen lake of the 墨子 level). Only the first
+  // was modelled.
+  //
+  // A freeze is detected from the same flux series the era segmentation uses,
+  // so "cold" means the same thing in both places: a stretch where the flux sits
+  // far below the run's own comfortable band. The baseline is taken while the
+  // planet is still bound to the system — once ejected it spends most of the run
+  // in the dark, which drags a whole-run median down to near zero and makes
+  // nothing look cold by comparison.
+  if (Array.isArray(eras) && eras.length) {
+    const series = []
+    for (const f of frames) {
+      const bs = f.bodies || []
+      const pl = bs.find((b) => b.id === planetId)
+      if (!pl) continue
+      let sum = 0
+      for (const s of bs) {
+        if (s.kind !== 'star' || s.dead) continue
+        const m = finalBodies.find((b) => b.id === s.id)
+        const mass = m && m.mass ? m.mass : 1
+        const d2 = (s.x - pl.x) ** 2 + (s.y - pl.y) ** 2 + SOFT * SOFT
+        sum += mass / d2
+      }
+      series.push({ t: f.t, flux: sum, bound: !pl.dead })
+    }
+    const boundSeries = series.filter((x) => x.bound)
+    if (series.length > 8 && boundSeries.length > 8) {
+      const sorted = boundSeries.map((x) => x.flux).sort((a, b) => a - b)
+      const median = sorted[Math.floor(sorted.length / 2)]
+      // Half the lower edge of the comfortable band `eraSegments` uses: clearly
+      // outside it, not merely a dip to its boundary.
+      const coldLine = median * 0.55 * 0.5
+      const tBound = boundSeries[boundSeries.length - 1].t
+      const inSystem = series.filter((x) => x.t <= tBound)
+      // Measured against the time the planet actually spends in the system: a
+      // planet ejected at t=28 of a 320-unit run has only 28 units in which a
+      // freeze could even happen.
+      const minSpan = Math.max(0.2, (tBound - series[0].t) * 0.1)
+
+      const emitFreeze = (from, to) => {
+        const span = to - from.t
+        if (span < minSpan) return
+        found.push({
+          type: 'deep-freeze',
+          kind: 'long-night',
+          t: Number(from.t.toFixed(2)),
+          end: Number(to.toFixed(2)),
+          duration: Number(span.toFixed(2)),
+          severity: 'devastating',
+          textKey: 'long-night',
+          text: catastropheText({ textKey: 'long-night' }, 'zh'),
+          textEn: catastropheText({ textKey: 'long-night' }, 'en'),
+          detail: '这段时间里行星收到的通量只有稳定期基准的 '
+            + Math.round((from.minFlux / median) * 100) + '%，海洋封冻，地表无法维持液态水。',
+          detailEn: 'For this stretch the planet received only '
+            + Math.round((from.minFlux / median) * 100) + '% of the baseline flux; the oceans freeze and no '
+            + 'liquid water survives on the surface.',
+        })
+      }
+
+      let run = null
+      for (const point of inSystem) {
+        if (point.flux < coldLine) {
+          if (run === null) run = { t: point.t, minFlux: point.flux }
+          else run.minFlux = Math.min(run.minFlux, point.flux)
+        } else if (run !== null) {
+          emitFreeze(run, point.t)
+          run = null
+        }
+      }
+      // A cold spell still in progress when the planet leaves the system never
+      // reaches the branch above — and in the shipped preset that is the only
+      // cold spell there is.
+      if (run !== null) emitFreeze(run, inSystem[inSystem.length - 1].t)
+    }
   }
 
   found.sort((a, b) => a.t - b.t)
@@ -1261,7 +1496,11 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
   })
 
   const completed = timeline.filter((c) => c.survived).length
-  const destroyed = timeline.length - completed
+  // A generation that fled is neither a survivor nor a casualty, so it must not
+  // be folded into `destroyed`. The old `timeline.length - completed` did exactly
+  // that and made the headline claim "2 generations: 1 endured, 1 destroyed, 1
+  // left" — three outcomes for two generations.
+  const destroyed = timeline.filter((g) => g.outcome === 'destroyed').length
   const totalSpan = (eras && eras.length) ? eras[eras.length - 1].end - eras[0].start : 0
   const shielded = timeline.filter((c) => c.outcome === 'shielded').length
   const fled = timeline.filter((c) => c.outcome === 'fled').length
@@ -1279,26 +1518,25 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
     headline: timeline.length === 0
       ? '这颗行星从未稳定到足以孕育文明。'
       : '在这 ' + totalSpan.toFixed(1) + ' 个时间单位里，行星上先后出现 ' + timeline.length
-        + ' 代文明：' + completed + ' 代熬到了下一次乱纪元，'
-        + (fled === timeline.length
-          ? fled + ' 代在灾变降临前离开。'
-          : destroyed + ' 代被灾变直接抹去。')
+        + ' 代文明：'
+        + [
+          completed ? completed + ' 代熬到了下一次乱纪元' : null,
+          destroyed ? destroyed + ' 代被灾变直接抹去' : null,
+          fled ? fled + ' 代在灾变降临前离开' : null,
+        ].filter(Boolean).join('，') + '。'
         + (strategyId === 'none' || shielded === 0 ? ''
-          : '采用「' + strategy.label + '」后，' + shielded + ' 代靠它熬过了灾变'
-            + (fled && fled < timeline.length ? '，' + fled + ' 代选择离开' : '') + '。'),
+          : '采用「' + strategy.label + '」后，' + shielded + ' 代靠它熬过了灾变。'),
     headlineEn: timeline.length === 0
       ? 'This planet was never stable long enough to harbour a civilization.'
       : 'Over ' + totalSpan.toFixed(1) + ' time units the planet raised ' + timeline.length
         + (timeline.length === 1 ? ' generation of civilization: ' : ' generations of civilization: ')
-        + completed + ' lasted until the next Chaotic Era, '
-        + (fled === timeline.length
-          ? `${fled} left before the catastrophe could arrive.`
-          : destroyed === 0
-            ? 'none were erased by a catastrophe.'
-            : destroyed + (destroyed === 1 ? ' was' : ' were') + ' erased by a catastrophe outright.')
+        + [
+          completed ? `${completed} lasted until the next Chaotic Era` : null,
+          destroyed ? `${destroyed} ${destroyed === 1 ? 'was' : 'were'} erased by a catastrophe outright` : null,
+          fled ? `${fled} left before the catastrophe could arrive` : null,
+        ].filter(Boolean).join(', ') + '.'
         + (strategyId === 'none' || shielded === 0 ? ''
-          : ` With ${strategy.labelEn.toLowerCase()}, ${shielded} survived a catastrophe it would otherwise have lost`
-            + (fled && fled < timeline.length ? `, and ${fled} chose to leave` : '') + '.'),
+          : ` With ${strategy.labelEn.toLowerCase()}, ${shielded} survived a catastrophe it would otherwise have lost.`),
     timeline,
     chaosWindows: chaos.length,
     averageStable: stable.length
