@@ -301,6 +301,27 @@ for (const preset of S.SIM_PRESETS) {
       `simulate(${JSON.stringify(arg)}) 仍跑默认预置`)
   }
 }
+
+// The figure-eight description states measured numbers, so the numbers are
+// asserted: a description that drifts from the model is worse than no claim.
+{
+  const eight = S.SIM_PRESETS.find((p) => p.id === 'figure-eight')
+  const long = S.simulate({ bodies: eight.bodies, params: Object.assign({}, eight.params, { dt: 0.02, steps: 40000 }) })
+  assert(Math.abs(long.metrics.time - 800) < 1, `八字舞长跑跑到 t≈800（实际 ${long.metrics.time.toFixed(0)}）`)
+  assert(long.metrics.ejected.length === 0, '八字舞长跑零逃逸（文案声称如此）')
+  assert(Math.abs(long.metrics.maxSeparation - 2) < 0.01,
+    `八字舞最大分离恒为 2.00（实际 ${long.metrics.maxSeparation.toFixed(2)}）`)
+  const periods = long.metrics.time / 6.3259
+  assert(Math.abs(periods - 126) < 2, `八字舞约 126 个周期（实际 ${periods.toFixed(0)}）`)
+  assert(/800/.test(eight.desc) && /126/.test(eight.desc), '八字舞文案写的是实测数字')
+  // The contrast is what makes the claim meaningful: the Trisolaris system falls apart.
+  const tri = S.SIM_PRESETS.find((p) => p.id === 'trisolaris')
+  const triLong = S.simulate({ bodies: tri.bodies, params: Object.assign({}, tri.params, { dt: 0.008, steps: 40000 }) })
+  assert(triLong.metrics.ejected.length > 0, '三体世界长跑会瓦解（对比八字舞）')
+  const firstOut = triLong.metrics.ejected[0]
+  assert(firstOut && Math.abs(firstOut.t - 28.6) < 2,
+    `三体世界的行星在 t≈29 被甩出（实际 ${firstOut ? firstOut.t.toFixed(1) : '?'}）`)
+}
 for (const preset of S.SIM_PRESETS) {
   const result = S.simulate(preset)
   assert(result.ok, `预设 ${preset.id} 可积分`)
