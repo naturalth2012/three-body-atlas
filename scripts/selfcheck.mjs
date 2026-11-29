@@ -345,6 +345,16 @@ console.log('\n## 灾变类型覆盖')
   const syz = runs.flatMap((r) => r.catastrophes).filter((c) => c.type === 'triple-alignment')
   assert(syz.length > 0, `连珠共触发 ${syz.length} 次`)
   assert(syz.every((c) => c.detail && /偏差/.test(c.detail)), '连珠记录了连线偏差')
+  // The prose must agree with the detail printed next to it. The old text said
+  // the planet sat "right on the line" while the detail beside it reported the
+  // planet 2.65 off that line.
+  for (const c of syz) {
+    const off = Number((c.detail.match(/偏离这条线\s*([\d.]+)/) || [])[1])
+    if (off > 0.5) {
+      assert(!/正好在这条线上|sits on that line/.test(c.text),
+        `行星离轴 ${off.toFixed(2)} 时，文案不能说它「正好在线上」`)
+    }
+  }
   // The recorded deviation must satisfy the criterion that fired it. The old
   // code reported the values from the frame that *broke* the run, so every
   // record claimed a deviation above the 0.06 threshold — self-contradictory.

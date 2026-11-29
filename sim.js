@@ -103,9 +103,14 @@ export function catastropheText(event, lang) {
       en: 'All three suns stay in the sky until the run ends.',
     },
     syzygy: {
-      zh: '三颗恒星排成一线、行星正好在这条线上：引力叠加撕扯地壳，日照同时推到致命的量级。',
-      en: 'The three suns line up and the planet sits on that line: the superimposed gravity tears at the '
-        + 'crust while insolation is driven to a lethal level.',
+      // The alignment condition is on the three suns only — the planet does not
+      // have to sit on the line, and in the shipped preset it never does (it is
+      // 2.65 off at the closest alignment). The old wording claimed the planet
+      // was "right on that line", which contradicted the detail string printed
+      // beside it.
+      zh: '三颗恒星排成一线：引力叠加撕扯地壳，日照同时推到致命的量级——行星在哪一边都躲不开。',
+      en: 'The three suns line up: the superimposed gravity tears at the crust while insolation is driven to a '
+        + 'lethal level — nowhere on the planet is out of reach.',
     },
     'planet-devoured': {
       zh: '行星坠入恒星，整个文明在几分钟内汽化。',
