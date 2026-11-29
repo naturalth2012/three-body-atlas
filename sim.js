@@ -978,25 +978,33 @@ export function detectCatastrophes(frames, finalBodies, eras) {
       inTriangleRun = null
     }
 
-    // --- Three suns in a line, with the planet on that line ----------------
+    // --- Three suns in a line ---------------------------------------------
+    //
+    // The novel's 连珠 is three suns aligned in the sky — the planet is not
+    // required to sit on that line, it just gets cooked wherever it happens to
+    // be. An earlier version demanded `offLine < 1.2` as well, which the source
+    // material never asks for: measured against the Trisolaris run the planet is
+    // 2.65 off the line at the closest alignment, so that extra condition made
+    // this catastrophe impossible to ever fire.
     const [a, b, c] = stars
     const abx = b.x - a.x; const aby = b.y - a.y
     const acx = c.x - a.x; const acy = c.y - a.y
     const cross = Math.abs(abx * acy - aby * acx)
     const longest = Math.max(Math.hypot(abx, aby), Math.hypot(acx, acy))
-    // Distance of the planet from the line through a-b, and from the line
-    // through a-c: the novel's 连珠 only matters when the planet is aligned too.
+    const deviation = longest > 0.2 ? cross / longest : Infinity
     const offLine = longest < 0.2 ? Infinity : Math.min(
       Math.abs((planet.x - a.x) * aby - (planet.y - a.y) * abx) / Math.max(1e-6, Math.hypot(abx, aby)),
       Math.abs((planet.x - a.x) * acy - (planet.y - a.y) * acx) / Math.max(1e-6, Math.hypot(acx, acy)),
     )
-    const collinear = longest > 0.2 && cross / longest < 0.06 && offLine < 1.2
+    const collinear = deviation < 0.06
     if (collinear) {
       if (alignmentRun === null) alignmentRun = t
     } else if (alignmentRun !== null) {
       const duration = t - alignmentRun
-      // A real 连珠 lasts long enough to be seen, and fires once, not per sample.
-      if (duration > 0.15 && alignmentRun - cooldown.triple > 1) {
+      // An alignment is a moment, not an era: the longest one measured is 0.35
+      // time units. The old 0.15 floor combined with the planet-on-the-line
+      // requirement meant nothing ever qualified.
+      if (alignmentRun - cooldown.triple > 1) {
         cooldown.triple = alignmentRun
         found.push({
           type: 'triple-alignment',
@@ -1008,10 +1016,10 @@ export function detectCatastrophes(frames, finalBodies, eras) {
           textKey: 'syzygy',
           text: catastropheText({ textKey: 'syzygy' }, 'zh'),
           textEn: catastropheText({ textKey: 'syzygy' }, 'en'),
-          detail: '三颗恒星的连线偏差 ' + (cross / Math.max(longest, 1e-6)).toFixed(3)
-            + '，行星偏离这条线 ' + offLine.toFixed(2) + '。',
-          detailEn: 'The alignment deviation of the three suns is ' + (cross / Math.max(longest, 1e-6)).toFixed(3)
-            + ', and the planet is ' + offLine.toFixed(2) + ' off that line.',
+          detail: '三颗恒星的连线偏差 ' + deviation.toFixed(3)
+            + '，行星此时偏离这条线 ' + offLine.toFixed(2) + '。',
+          detailEn: 'The alignment deviation of the three suns is ' + deviation.toFixed(3)
+            + ', with the planet ' + offLine.toFixed(2) + ' off that line at the time.',
         })
       }
       alignmentRun = null
@@ -1022,9 +1030,25 @@ export function detectCatastrophes(frames, finalBodies, eras) {
       const d = Math.hypot(s.x - planet.x, s.y - planet.y)
       // Roche limit, rigid body: r < R_planet * (2 M_star / M_planet)^(1/3)
       const roche = planetRadius * Math.cbrt((2 * (s.mass || 1)) / Math.max(planet.mass || 1e-9, 1e-12))
-      if (d < roche && t - cooldown.tidal > 0.5) {
+      const starSurface = s.physicalRadius || 0
+      // For a planet this light the Roche limit falls *inside* the star: 3.8e-3
+      // against a stellar radius of 4.7e-3. Physically that means the planet is
+      // swallowed before it is ever pulled apart, so testing only `d < roche`
+      // made this branch unreachable. Either outcome is a catastrophe, so the
+      // trigger is the nearer of the two boundaries and `devoured` decides which
+      // story to tell.
+      //
+      // Honest note: at the scale this model uses, the closest any preset brings
+      // a planet to a star is 3.0e-1 — about 80x the trigger distance — because
+      // the planet's radius is 6.4e-5 against an orbit of 1.41, i.e. a point.
+      // The branch is therefore correct but dormant: it fires only for a
+      // configuration that actually plunges. It is kept because the physics is
+      // right and a hand-edited preset can reach it, not because any shipped
+      // preset does.
+      const trigger = Math.min(roche, starSurface + planetRadius)
+      if (d < trigger && t - cooldown.tidal > 0.5) {
         cooldown.tidal = t
-        const devoured = d < (s.physicalRadius || 0) + planetRadius
+        const devoured = d < starSurface + planetRadius
         const tidalKey = devoured ? 'planet-devoured' : 'tidal-disruption'
         found.push({
           type: 'tidal',
@@ -1036,9 +1060,10 @@ export function detectCatastrophes(frames, finalBodies, eras) {
           textKey: tidalKey,
           text: catastropheText({ textKey: tidalKey }, 'zh'),
           textEn: catastropheText({ textKey: tidalKey }, 'en'),
-          detail: s.name + ' 掠过时距离仅 ' + d.toFixed(4) + '，罗希极限为 ' + roche.toFixed(4) + '。',
+          detail: s.name + ' 掠过时距离仅 ' + d.toFixed(4) + '，罗希极限为 ' + roche.toFixed(4)
+            + '，恒星半径为 ' + starSurface.toFixed(4) + '。',
           detailEn: s.name + ' passed at a distance of only ' + d.toFixed(4)
-            + ', with a Roche limit of ' + roche.toFixed(4) + '.',
+            + ', with a Roche limit of ' + roche.toFixed(4) + ' and a stellar radius of ' + starSurface.toFixed(4) + '.',
         })
       }
     }

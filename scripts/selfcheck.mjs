@@ -323,6 +323,62 @@ for (const preset of S.SIM_PRESETS) {
     `三体世界的行星在 t≈29 被甩出（实际 ${firstOut ? firstOut.t.toFixed(1) : '?'}）`)
 }
 
+console.log('\n## 灾变类型覆盖')
+{
+  // Two of the three catastrophe detectors used to be unreachable: the syzygy
+  // branch demanded the planet sit on the alignment line (the novel only asks
+  // for the suns to line up), and the tidal branch tested a Roche limit that
+  // falls inside the star. Both were dead code that looked alive.
+  const tri = S.SIM_PRESETS.find((p) => p.id === 'trisolaris')
+  const runs = []
+  for (const p of S.SIM_PRESETS) {
+    for (const [dt, steps] of [[0.0016, 5200], [0.0016, 40000], [0.008, 40000]]) {
+      runs.push(S.simulate({ bodies: p.bodies, params: Object.assign({}, p.params, { dt, steps }) }))
+    }
+  }
+  const types = new Set()
+  for (const r of runs) for (const c of r.catastrophes) types.add(c.type)
+  assert(types.has('triple-sun'), '三日凌空能触发')
+  assert(types.has('triple-alignment'), '三日连珠能触发（修前从不触发）')
+
+  // The alignment must not require the planet to be on the line.
+  const syz = runs.flatMap((r) => r.catastrophes).filter((c) => c.type === 'triple-alignment')
+  assert(syz.length > 0, `连珠共触发 ${syz.length} 次`)
+  assert(syz.every((c) => c.detail && /偏差/.test(c.detail)), '连珠记录了连线偏差')
+  // Some of them must have the planet well off the line — that is the whole
+  // point of dropping the old offLine requirement.
+  const offLineValues = syz.map((c) => {
+    const m = c.detail.match(/偏离这条线\s*([\d.]+)/)
+    return m ? Number(m[1]) : null
+  }).filter((v) => v !== null)
+  assert(offLineValues.some((v) => v > 1.2),
+    `连珠发生时行星可以远离连线（实测最大 ${Math.max(...offLineValues).toFixed(2)}）`)
+
+  // No preset brings a *planet* near enough for the tidal branch. That is a
+  // scale fact, not a bug, and it is recorded so nobody "fixes" it by loosening
+  // the threshold into nonsense.
+  //
+  // Careful: `closestApproach` covers every pair, and the tightest one (0.009 in
+  // the Pythagorean run) is star-to-star, not planet-to-star. Only pairs that
+  // include the planet say anything about the tidal branch.
+  assert(!types.has('tidal'), '当前构型下潮汐瓦解不触发（行星是点，撞不上恒星）')
+  const planetClosest = []
+  for (const p of S.SIM_PRESETS) {
+    if (!p.bodies.some((b) => b.kind === 'planet')) continue
+    for (const [dt, steps] of [[0.0016, 5200], [0.008, 40000]]) {
+      const r = S.simulate({ bodies: p.bodies, params: Object.assign({}, p.params, { dt, steps }) })
+      if (r.metrics.closestAt && (r.metrics.closestAt.a === 'planet' || r.metrics.closestAt.b === 'planet')) {
+        planetClosest.push({ id: p.id, d: r.metrics.closestApproach })
+      }
+    }
+  }
+  const nearestPlanetStar = planetClosest.length ? Math.min(...planetClosest.map((x) => x.d)) : Infinity
+  assert(nearestPlanetStar > 1e-2,
+    `行星到恒星的最近距离 ${nearestPlanetStar.toFixed(3)} 远大于触发距离 3.8e-3（所以 tidal 是休眠分支）`)
+  assert(/Honest note/.test(fs.readFileSync(new URL('../sim.js', import.meta.url), 'utf8')),
+    'tidal 分支的休眠状态有注释说明')
+}
+
 console.log('\n## 文明适应策略')
 {
   const tri = S.SIM_PRESETS.find((p) => p.id === 'trisolaris')
