@@ -937,6 +937,9 @@ export function detectCatastrophes(frames, finalBodies, eras) {
 
   let inTriangleRun = null
   let alignmentRun = null
+  // Tightest deviation seen during the current alignment run, with the planet's
+  // offset at that moment.
+  let alignmentBest = null
   const cooldown = { tidal: -Infinity, triple: -Infinity }
 
   for (let i = 0; i < frames.length; i++) {
@@ -998,7 +1001,15 @@ export function detectCatastrophes(frames, finalBodies, eras) {
     )
     const collinear = deviation < 0.06
     if (collinear) {
-      if (alignmentRun === null) alignmentRun = t
+      if (alignmentRun === null) {
+        alignmentRun = t
+        // Remember the tightest alignment and where the planet was at that
+        // moment. Reporting the values from the frame that *broke* the run would
+        // always exceed the 0.06 threshold, which is what the old code did.
+        alignmentBest = { deviation, offLine }
+      } else if (deviation < alignmentBest.deviation) {
+        alignmentBest = { deviation, offLine }
+      }
     } else if (alignmentRun !== null) {
       const duration = t - alignmentRun
       // An alignment is a moment, not an era: the longest one measured is 0.35
@@ -1006,6 +1017,7 @@ export function detectCatastrophes(frames, finalBodies, eras) {
       // requirement meant nothing ever qualified.
       if (alignmentRun - cooldown.triple > 1) {
         cooldown.triple = alignmentRun
+        const best = alignmentBest || { deviation, offLine }
         found.push({
           type: 'triple-alignment',
           kind: 'syzygy',
@@ -1016,13 +1028,14 @@ export function detectCatastrophes(frames, finalBodies, eras) {
           textKey: 'syzygy',
           text: catastropheText({ textKey: 'syzygy' }, 'zh'),
           textEn: catastropheText({ textKey: 'syzygy' }, 'en'),
-          detail: '三颗恒星的连线偏差 ' + deviation.toFixed(3)
-            + '，行星此时偏离这条线 ' + offLine.toFixed(2) + '。',
-          detailEn: 'The alignment deviation of the three suns is ' + deviation.toFixed(3)
-            + ', with the planet ' + offLine.toFixed(2) + ' off that line at the time.',
+          detail: '三颗恒星的连线偏差 ' + best.deviation.toFixed(3)
+            + '，行星此时偏离这条线 ' + best.offLine.toFixed(2) + '。',
+          detailEn: 'The alignment deviation of the three suns is ' + best.deviation.toFixed(3)
+            + ', with the planet ' + best.offLine.toFixed(2) + ' off that line at the time.',
         })
       }
       alignmentRun = null
+      alignmentBest = null
     }
 
     // --- Tidal disruption / devoured --------------------------------------
@@ -1216,7 +1229,15 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
         carriedTech = techAtEnd * (1 - strategy.techCost)
       }
     }
-    if (outcome !== 'shielded' && outcome !== 'fled') carriedTech = techAtEnd
+    // What the next generation inherits.
+    //
+    // A destroyed civilization leaves nothing: the novel's whole premise is that
+    // each generation starts over from the ruins. Carrying its knowledge forward
+    // was a bug — it made a wiped-out generation *better off* than one that
+    // survived (which pays `techCost`), which is exactly backwards.
+    if (outcome === 'shielded') carriedTech = techAtEnd * (1 - strategy.techCost)
+    else if (outcome === 'endured') carriedTech = techAtEnd
+    else carriedTech = 0 // destroyed or fled: no continuity on this planet
     return {
       generation: index + 1,
       start: era.start,
@@ -1247,22 +1268,32 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
     destroyed,
     // The novel's own framing: each 恒纪元 is a civilization, and each one
     // that ends abruptly is the next generation's number.
+    //
+    // Under `exodus` nothing is "erased by a catastrophe" — the civilization
+    // leaves before it can be. Saying both would contradict itself.
     headline: timeline.length === 0
       ? '这颗行星从未稳定到足以孕育文明。'
       : '在这 ' + totalSpan.toFixed(1) + ' 个时间单位里，行星上先后出现 ' + timeline.length
-        + ' 代文明：' + completed + ' 代熬到了下一次乱纪元，' + destroyed + ' 代被灾变直接抹去。'
-        + (strategyId === 'none' ? ''
+        + ' 代文明：' + completed + ' 代熬到了下一次乱纪元，'
+        + (fled === timeline.length
+          ? fled + ' 代在灾变降临前离开。'
+          : destroyed + ' 代被灾变直接抹去。')
+        + (strategyId === 'none' || shielded === 0 ? ''
           : '采用「' + strategy.label + '」后，' + shielded + ' 代靠它熬过了灾变'
-            + (fled ? '，' + fled + ' 代选择离开' : '') + '。'),
+            + (fled && fled < timeline.length ? '，' + fled + ' 代选择离开' : '') + '。'),
     headlineEn: timeline.length === 0
       ? 'This planet was never stable long enough to harbour a civilization.'
       : 'Over ' + totalSpan.toFixed(1) + ' time units the planet raised ' + timeline.length
         + (timeline.length === 1 ? ' generation of civilization: ' : ' generations of civilization: ')
         + completed + ' lasted until the next Chaotic Era, '
-        + destroyed + (destroyed === 1 ? ' was' : ' were') + ' erased by a catastrophe outright.'
-        + (strategyId === 'none' ? ''
+        + (fled === timeline.length
+          ? `${fled} left before the catastrophe could arrive.`
+          : destroyed === 0
+            ? 'none were erased by a catastrophe.'
+            : destroyed + (destroyed === 1 ? ' was' : ' were') + ' erased by a catastrophe outright.')
+        + (strategyId === 'none' || shielded === 0 ? ''
           : ` With ${strategy.labelEn.toLowerCase()}, ${shielded} survived a catastrophe it would otherwise have lost`
-            + (fled ? `, and ${fled} chose to leave` : '') + '.'),
+            + (fled && fled < timeline.length ? `, and ${fled} chose to leave` : '') + '.'),
     timeline,
     chaosWindows: chaos.length,
     averageStable: stable.length
@@ -1282,7 +1313,13 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
     generationsShielded: shielded,
     generationsFled: fled,
     generationsSaved: saved,
-    techAtEnd: Number(carriedTech.toFixed(2)),
+    // The technology the last generation actually reached. This used to report
+    // `carriedTech` — what was *handed on* — which is a different number and made
+    // "underground grows slower" look false: the last underground generation
+    // reached 2.55 while only passing on 2.16.
+    techAtEnd: timeline.length ? timeline[timeline.length - 1].techAtEnd : 0,
+    // What the next generation would inherit, if there were one.
+    techInherited: Number(carriedTech.toFixed(2)),
   }
 }
 

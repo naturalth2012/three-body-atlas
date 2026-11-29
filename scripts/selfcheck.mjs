@@ -345,6 +345,23 @@ console.log('\n## 灾变类型覆盖')
   const syz = runs.flatMap((r) => r.catastrophes).filter((c) => c.type === 'triple-alignment')
   assert(syz.length > 0, `连珠共触发 ${syz.length} 次`)
   assert(syz.every((c) => c.detail && /偏差/.test(c.detail)), '连珠记录了连线偏差')
+  // The recorded deviation must satisfy the criterion that fired it. The old
+  // code reported the values from the frame that *broke* the run, so every
+  // record claimed a deviation above the 0.06 threshold — self-contradictory.
+  const recordedDev = syz.map((c) => {
+    const m = c.detail.match(/偏差\s*([\d.]+)/)
+    return m ? Number(m[1]) : null
+  }).filter((v) => v !== null)
+  assert(recordedDev.length === syz.length, '每条连珠都记录了偏差数值')
+  assert(recordedDev.every((v) => v < 0.06),
+    `记录的偏差全部满足判定阈值 <0.06（实测最大 ${Math.max(...recordedDev).toFixed(3)}）`)
+  // And no run may be counted twice.
+  for (const r of runs) {
+    const s = r.catastrophes.filter((c) => c.type === 'triple-alignment')
+    for (let i = 1; i < s.length; i++) {
+      assert(s[i].t >= s[i - 1].t + 1, '相邻连珠间隔不小于冷却阈值（不重复计数）')
+    }
+  }
   // Some of them must have the planet well off the line — that is the whole
   // point of dropping the old offLine requirement.
   const offLineValues = syz.map((c) => {
@@ -430,8 +447,13 @@ console.log('\n## 通量模型的边界')
   }
   const gap = Math.log10(maxGrav) - Math.log10(maxTidal)
   assert(gap > 10, `潮汐项比引力通量小 ${gap.toFixed(0)} 个数量级（所以加进 flux 等于没加）`)
-  // The no-op claim, verified rather than argued.
-  assert(maxGrav + maxTidal === maxGrav, '引力通量加潮汐项后数值不变（双精度下恒等）')
+  // The no-op claim, verified on the data actually shipped. It is NOT a general
+  // truth: if a planet ever got close enough, the tidal term would dominate and
+  // the sum would differ. The assertion is therefore scoped to these runs, and
+  // the comment says so, so nobody reads it as "always identical".
+  assert(maxGrav + maxTidal === maxGrav,
+    '在这些构型的数据上，引力通量加潮汐项后数值不变（不是普遍恒等，行星更近时就不是了）')
+  assert(gap > 10, '差距足够大，恒等才有保证（行星靠近时这个前提会破）')
 }
 
 console.log('\n## 文明适应策略')
@@ -475,6 +497,30 @@ console.log('\n## 文明适应策略')
   assert(exo.generationsFled > 0, '逃亡被单独计数')
   assert(exo.completed === 0, '逃亡不算「熬过去」')
 
+  // A destroyed generation leaves nothing behind. The old code carried its full
+  // technology forward, which made being wiped out *better* than surviving (a
+  // survivor pays techCost) — exactly backwards from the novel.
+  const plain = runS(null).civilizations.timeline
+  assert(plain.length >= 2, '三体世界至少有两代文明（否则这条断言没有实据）')
+  for (let i = 1; i < plain.length; i++) {
+    const prev = plain[i - 1]
+    const cur = plain[i]
+    if (prev.outcome === 'destroyed' || prev.outcome === 'fled') {
+      assert(Math.abs(cur.techAtEnd - cur.duration) < 0.02,
+        `第 ${prev.generation} 代被抹去后，第 ${cur.generation} 代从 0 开始积累技术`)
+    }
+  }
+  // A survivor hands on a discounted amount, never more than it had.
+  const undTimeline = runS('underground').civilizations.timeline
+  for (let i = 1; i < undTimeline.length; i++) {
+    const prev = undTimeline[i - 1]
+    const cur = undTimeline[i]
+    if (prev.outcome === 'shielded') {
+      assert(cur.techAtEnd < prev.techAtEnd + cur.duration,
+        `熬过去的第 ${prev.generation} 代传承时扣掉了代价`)
+    }
+  }
+
   // Every threshold is labelled as a model assumption, not as canon.
   for (const s of ['dehydration', 'underground', 'exodus']) {
     const c = runS(s).civilizations
@@ -485,6 +531,23 @@ console.log('\n## 文明适应策略')
   // The model must not claim canon it does not have.
   assert(!/原著规定|canon requires/i.test(runS('dehydration').civilizations.strategyNote),
     '阈值不冒充原著规定')
+
+  // The headline must not contradict itself. Under exodus nothing is "erased by
+  // a catastrophe" — the civilization left before it could be — and the old text
+  // said both in one sentence.
+  const exoHead = runS('exodus').civilizations
+  assert(!/抹去/.test(exoHead.headline), '逃亡时不说「被抹去」（否则自相矛盾）')
+  assert(!/erased/.test(exoHead.headlineEn), '逃亡的英文也不说 erased')
+  assert(/离开/.test(exoHead.headline) && /left/.test(exoHead.headlineEn), '逃亡说的是「离开」')
+  // And it must not claim a shield that never fired.
+  assert(!/靠它熬过/.test(exoHead.headline), '逃亡时不说「靠它熬过」（shielded 为 0）')
+  // "0 were erased" was wrong twice over: bad grammar and a claim about nothing.
+  const undHead = runS('underground').civilizations
+  assert(!/\b0 were\b/.test(undHead.headlineEn), '英文不说「0 were erased」')
+  for (const s of ['none', 'dehydration', 'underground', 'exodus']) {
+    const h = runS(s).civilizations.headlineEn
+    assert(!/\b1 were\b/.test(h), `${s} 的英文单复数正确`)
+  }
 
   // A strategy the panel can select but the engine ignores would be a dead
   // control, so the whole chain is asserted: panel -> params -> engine.
