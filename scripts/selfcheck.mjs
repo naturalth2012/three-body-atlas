@@ -323,6 +323,64 @@ for (const preset of S.SIM_PRESETS) {
     `三体世界的行星在 t≈29 被甩出（实际 ${firstOut ? firstOut.t.toFixed(1) : '?'}）`)
 }
 
+console.log('\n## 行星结局')
+{
+  // The default run used to stop at t=25.6, three units before the planet was
+  // ejected at t=28.57. The UI reported "the system stays bound" while the planet
+  // was already on its way out, and the civilization ledger said "2 generations"
+  // as if the story were still going. The ending is now explicit.
+  const tri = S.SIM_PRESETS.find((p) => p.id === 'trisolaris')
+  const run = S.simulate({ bodies: tri.bodies, params: tri.params })
+  const fate = run.metrics.planetFate
+
+  assert(fate, '结果里带 planetFate')
+  assert(fate.status === 'ejected', `默认运行的行星确实逃逸（实测 ${fate.status}）`)
+  assert(typeof fate.t === 'number' && fate.t > 0, `记录逃逸时刻 ${fate.t}`)
+
+  // It must agree with `ejected` — two sources for one fact invite disagreement.
+  const ej = run.metrics.ejected.find((e) => e.id === 'planet')
+  assert(ej && fate.t === ej.t, 'planetFate 与 ejected 的时刻一致')
+
+  // Enough margin that a small physics tweak cannot silently undo the ending.
+  assert(run.metrics.time - fate.t > 1,
+    `运行结束比逃逸晚 ${(run.metrics.time - fate.t).toFixed(2)}，余量足够`)
+  assert(fate.distance > 14, `逃逸时距原点 ${fate.distance}，确实越过阈值`)
+
+  // The headline must connect the physical ending to the civilization ledger.
+  assert(/被抛出系统/.test(run.civilizations.headline), '文明文案提到行星被抛出')
+  assert(/no next generation|不会再有下一代/.test(
+    run.civilizations.headline + run.civilizations.headlineEn),
+  '文明文案说明不会再有下一代')
+
+  // `metrics` is physics: it must not change with the report language.
+  const enRun = S.simulate({ bodies: tri.bodies, params: tri.params, lang: 'en' })
+  assert(JSON.stringify(run.metrics) === JSON.stringify(enRun.metrics), '中英文 metrics 逐位相同')
+  assert(!/[\u4e00-\u9fa5]/.test(JSON.stringify(enRun.metrics.planetFate)), 'planetFate 无中文残留')
+
+  // The summary must not say the same thing twice.
+  assert(!/个天体被抛出系统。.*被抛出系统/.test(run.summary), 'summary 不重复「被抛出系统」')
+  assert(!/行星 被抛出/.test(run.summary), 'summary 没有「行星 空格 被抛出」这类断句')
+
+  // Every preset gets a fate, and the one with a bound planet says so.
+  for (const p of S.SIM_PRESETS) {
+    const r = S.simulate({ bodies: p.bodies, params: p.params })
+    assert(r.metrics.planetFate, `${p.id} 有 planetFate`)
+    assert(['ejected', 'bound', 'merged', 'none'].includes(r.metrics.planetFate.status),
+      `${p.id} 的 planetFate 状态合法`)
+  }
+  const bin = S.SIM_PRESETS.find((p) => p.id === 'binary-planet')
+  assert(S.simulate({ bodies: bin.bodies, params: bin.params }).metrics.planetFate.status === 'bound',
+    'binary-planet 的行星仍在系统内')
+  const fig = S.SIM_PRESETS.find((p) => p.id === 'figure-eight')
+  assert(S.simulate({ bodies: fig.bodies, params: fig.params }).metrics.planetFate.status === 'none',
+    '无行星的构型报告 none')
+
+  // All four sky events must still be reachable at the new default length.
+  const kinds = new Set(run.catastrophes.map((c) => c.type))
+  assert(kinds.has('triple-up') && kinds.has('triple-sun') && kinds.has('triple-alignment')
+    && kinds.has('deep-freeze'), '默认运行四种天象齐全')
+}
+
 console.log('\n## 原著场景覆盖')
 {
   // Every physical event must carry the scene it corresponds to, and the levels

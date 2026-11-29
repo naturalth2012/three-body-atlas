@@ -320,6 +320,10 @@ window.__ModuleLoader__.load({
       simPhaseVelocity: '速度空间（vx, vy）',
       simNoPhase: '这套系统没有行星，因此没有相位图。',
       simCatastrophes: '灾变记录',
+      simPlanetFate: '行星结局',
+      simFateEjected: 't={t} 被抛出系统，距原点 {d}。这颗行星上不会再有下一代了。',
+      simFateMerged: '与另一颗天体合并，不再作为独立行星存在。',
+      simFateBound: '仍在系统内，距原点 {d}。',
       simNoCats: '这段推演里没有出现三日凌空、连珠、潮汐撕裂或吞噬。',
       simDuration: '持续',
       simCivilizations: '文明的代数',
@@ -547,6 +551,10 @@ window.__ModuleLoader__.load({
       simPhasePosition: 'Position (x, y)', simPhaseVelocity: 'Velocity (vx, vy)',
       simNoPhase: 'No planet in this system, so no phase portrait.',
       simCatastrophes: 'Catastrophes',
+      simPlanetFate: 'What became of the planet',
+      simFateEjected: 'Ejected at t={t}, {d} from the origin. There will be no next generation on it.',
+      simFateMerged: 'Merged with another body and no longer exists as a separate planet.',
+      simFateBound: 'Still bound to the system, {d} from the origin.',
       simNoCats: 'No triple-sun, alignment, tidal disruption or engulfment in this run.',
       simDuration: 'lasting',
       simCivilizations: 'Civilization generations',
@@ -963,6 +971,16 @@ window.__ModuleLoader__.load({
         .tba-scene-item[data-kind="dormant"] .tba-scene-mark{color:#c9a227}
         .tba-scene-name{color:var(--dsw-alias-label-primary)}
         .tba-scene-why{color:var(--dsw-alias-label-secondary);font-size:11.5px}
+        .tba-fate{display:flex;gap:8px;align-items:flex-start;margin:6px 0 10px;padding:7px 10px;
+          border-radius:8px;background:var(--dsw-alias-bg-l2);border-left:3px solid var(--dsw-alias-border-l1)}
+        .tba-fate[data-status="ejected"]{border-left-color:var(--dsw-alias-state-error-primary)}
+        .tba-fate[data-status="merged"]{border-left-color:var(--dsw-alias-state-warning-primary)}
+        .tba-fate[data-status="bound"]{border-left-color:var(--dsw-alias-state-success-primary)}
+        .tba-fate-mark{font-size:14px;line-height:1.3}
+        .tba-fate[data-status="ejected"] .tba-fate-mark{color:var(--dsw-alias-state-error-primary)}
+        .tba-fate[data-status="bound"] .tba-fate-mark{color:var(--dsw-alias-state-success-primary)}
+        .tba-fate-label{font-size:11px;color:var(--dsw-alias-label-secondary);margin-bottom:2px}
+        .tba-fate-text{font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-primary)}
         .tba-stage-meta{position:absolute;left:12px;top:10px;font-size:11.5px;color:#c9d6e6;font-family:ui-monospace,Consolas,monospace;line-height:1.7;text-shadow:0 1px 3px #000}
         .tba-stage-legend{position:absolute;right:12px;top:10px;font-size:11px;color:#a9b8cb;text-align:right;line-height:1.8}
         .tba-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:12px}
@@ -3000,9 +3018,26 @@ window.__ModuleLoader__.load({
     const CatastrophePanel = ({ result, t, onSeek }) => {
       const cats = result.catastrophes || []
       const civ = result.civilizations || { timeline: [], generations: 0, hasPlanet: false }
+      const fate = result.metrics && result.metrics.planetFate
       return h('div', { className: 'tba-two' },
         h('div', null,
           h('h3', { className: 'tba-h3sm' }, '💥 ' + t('simCatastrophes')),
+          // Where the planet ended up. Without this the log reads as a list of
+          // events with no outcome, and a run that ended with the planet already
+          // gone looked indistinguishable from one where it stayed.
+          fate && fate.status !== 'none'
+            ? h('div', { className: 'tba-fate', 'data-status': fate.status },
+              h('span', { className: 'tba-fate-mark' },
+                fate.status === 'ejected' ? '↗' : fate.status === 'merged' ? '✖' : '●'),
+              h('div', null,
+                h('div', { className: 'tba-fate-label' }, t('simPlanetFate')),
+                h('div', { className: 'tba-fate-text' },
+                  fate.status === 'ejected'
+                    ? t('simFateEjected', { t: fate.t, d: fate.distance })
+                    : fate.status === 'merged'
+                      ? t('simFateMerged')
+                      : t('simFateBound', { d: fate.distance }))))
+            : null,
           cats.length
             ? h('div', null, ...cats.map((c, i) => h('div', {
               key: i,

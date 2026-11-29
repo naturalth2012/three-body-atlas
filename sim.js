@@ -274,7 +274,7 @@ export const SIM_PRESETS = [
     nameEn: 'Trisolaris',
     desc: '一颗行星绕着三颗恒星运行——原著里那个被三日凌空反复焚毁的世界。',
     descEn: 'One planet orbiting three suns — the world the novel burns over and over with Tri-Solar Days.',
-    params: { dt: 0.0016, steps: 16000, record: 10, escape: 14 },
+    params: { dt: 0.0016, steps: 19000, record: 10, escape: 14 },
     bodies: [
       { id: 'sun-a', name: '恒星 A', nameEn: 'Star A', kind: 'star', mass: 1.0, radius: 7, color: SUN_COLORS[0], x: -3.2, y: 0.0, vx: 0.0, vy: 0.34 },
       { id: 'sun-b', name: '恒星 B', nameEn: 'Star B', kind: 'star', mass: 1.0, radius: 7, color: SUN_COLORS[1], x: 3.0, y: 0.4, vx: -0.05, vy: -0.29 },
@@ -659,8 +659,12 @@ export function simulate(config) {
         ejected.set(b.id, time)
         events.push({
           t: Number(time.toFixed(3)), type: 'eject',
-          text: b.name + ' 被抛出系统（距原点 ' + r.toFixed(1) + '）',
-          textEn: b.name + ' was ejected from the system (distance from origin ' + r.toFixed(1) + ')',
+          // No space between the name and the verb: Chinese does not use one,
+          // and the old "三体行星 被抛出系统" read as two fragments once the
+          // summary quoted it back.
+          text: b.name + '在 t=' + time.toFixed(2) + ' 被抛出系统（距原点 ' + r.toFixed(1) + '）',
+          textEn: b.name + ' was ejected from the system at t=' + time.toFixed(2)
+            + ' (distance from origin ' + r.toFixed(1) + ')',
         })
       }
     }
@@ -734,6 +738,24 @@ export function simulate(config) {
     ejected: [...ejected.entries()].map(([id, t]) => ({ id, t: Number(t.toFixed(2)) })),
     collapsed: events.some((e) => e.type === 'collision'),
     stable: drift < 0.02 && ejected.size === 0,
+    // What became of the planet, in one place. Physics only — `metrics` must
+    // stay identical across report languages, so the sentence is composed by the
+    // client from these fields.
+    //
+    // The reader could previously infer this only by cross-referencing
+    // `ejected` against the preset's body list, and the headline never said it,
+    // so a run that ended with the planet already flying out of the system read
+    // as "the system held together". Derived from `ejected` rather than computed
+    // separately, so the two cannot disagree.
+    planetFate: (() => {
+      const pl = bodies.find((b) => b.kind === 'planet')
+      if (!pl) return { id: null, status: 'none', t: null, distance: null }
+      const gone = [...ejected.entries()].find(([id]) => id === pl.id)
+      const dist = Number(Math.hypot(pl.x, pl.y).toFixed(2))
+      if (gone) return { id: pl.id, status: 'ejected', t: Number(gone[1].toFixed(2)), distance: dist }
+      if (pl.merged) return { id: pl.id, status: 'merged', t: null, distance: dist }
+      return { id: pl.id, status: 'bound', t: null, distance: dist }
+    })(),
   }
 
   const eras = eraSegments(track, lang)
@@ -744,6 +766,12 @@ export function simulate(config) {
     // Only an explicit request turns a strategy on; the default reproduces the
     // novel's passive accounting exactly.
     strategy: params.strategy,
+    // When the planet leaves the system, the civilization ledger must say so.
+    // Without this the headline described two generations as if the story were
+    // still going, while the planet was already on its way out.
+    planetEjection: ejected.has('planet')
+      ? { t: Number(ejected.get('planet').toFixed(2)) }
+      : null,
     lang,
   })
   const en = lang === 'en'
@@ -783,6 +811,8 @@ export function simulate(config) {
     catastrophes,
     civilizations,
     events: localizedEvents,
+    // `metrics` is physics and stays identical in both languages; the planet's
+    // fate is reported from `metrics.planetFate` and phrased by the client.
     metrics,
     // Analysis series for the charts: the energy budget over time, and the
     // planet's phase-space portrait (position + velocity), which is what makes
@@ -1366,6 +1396,7 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
   // civilizations: the 恒纪元 windows still describe its sky, but the count
   // must be zero rather than a misleading "2 代文明".
   const hasPlanet = options.hasPlanet !== false
+  const planetEjection = options.planetEjection || null
   if (!hasPlanet) {
     return {
       hasPlanet: false,
@@ -1525,7 +1556,11 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
           fled ? fled + ' 代在灾变降临前离开' : null,
         ].filter(Boolean).join('，') + '。'
         + (strategyId === 'none' || shielded === 0 ? ''
-          : '采用「' + strategy.label + '」后，' + shielded + ' 代靠它熬过了灾变。'),
+          : '采用「' + strategy.label + '」后，' + shielded + ' 代靠它熬过了灾变。')
+        // The physical ending, appended only when it actually happened.
+        + (planetEjection
+          ? '行星在 t=' + planetEjection.t.toFixed(2) + ' 被抛出系统，这颗行星上不会再有下一代了。'
+          : ''),
     headlineEn: timeline.length === 0
       ? 'This planet was never stable long enough to harbour a civilization.'
       : 'Over ' + totalSpan.toFixed(1) + ' time units the planet raised ' + timeline.length
@@ -1536,7 +1571,10 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
           fled ? `${fled} left before the catastrophe could arrive` : null,
         ].filter(Boolean).join(', ') + '.'
         + (strategyId === 'none' || shielded === 0 ? ''
-          : ` With ${strategy.labelEn.toLowerCase()}, ${shielded} survived a catastrophe it would otherwise have lost.`),
+          : ` With ${strategy.labelEn.toLowerCase()}, ${shielded} survived a catastrophe it would otherwise have lost.`)
+        + (planetEjection
+          ? ` The planet was ejected at t=${planetEjection.t.toFixed(2)}; there will be no next generation on it.`
+          : ''),
     timeline,
     chaosWindows: chaos.length,
     averageStable: stable.length
@@ -1644,20 +1682,21 @@ function summarize(metrics, events, track, lang) {
         + '%, and the system stays bound.'
       : '整个积分过程能量漂移 ' + (metrics.energyDrift * 100).toFixed(2) + '%，系统保持束缚。')
   } else {
+    // Just the drift figure. The old text also announced "N bodies were ejected"
+    // and then the next line named the first one in full, so the same fact
+    // appeared twice in one paragraph.
     lines.push(en
-      ? 'Energy drift ' + (metrics.energyDrift * 100).toFixed(2) + '%; '
-        + (metrics.ejected.length
-          ? metrics.ejected.length + (metrics.ejected.length === 1 ? ' body was' : ' bodies were') + ' ejected.'
-          : 'the system underwent a collisional merge.')
-      : '能量漂移 ' + (metrics.energyDrift * 100).toFixed(2) + '%，' + (metrics.ejected.length
-        ? metrics.ejected.length + ' 个天体被抛出系统。'
-        : '系统发生了碰撞合并。'))
+      ? 'Energy drift ' + (metrics.energyDrift * 100).toFixed(2) + '%.'
+      : '能量漂移 ' + (metrics.energyDrift * 100).toFixed(2) + '%。')
   }
   const eject = events.filter((e) => e.type === 'eject')
   if (eject.length) {
     // The event text is already a full sentence ("X was ejected ..."), so the
-    // English branch must not wrap it in another one.
-    lines.push(en ? eject[0].textEn || eject[0].text : '最先离开的是' + eject[0].text + '。')
+    // English branch must not wrap it in another one. The Chinese event text has
+    // no trailing stop, so one is added here.
+    lines.push(en
+      ? (eject[0].textEn || eject[0].text) + '.'
+      : '最先离开的是：' + eject[0].text + '。')
   }
   if (track.length) {
     const minD = track.reduce((m, p) => Math.min(m, p.d || Infinity), Infinity)
