@@ -267,6 +267,40 @@ for (const key of ['works', 'factions', 'characters', 'events', 'plot', 'gameLev
 assert(JSON.stringify(bundle).length < 4_000_000, 'bundle 序列化后在 4 MB 以内')
 
 console.log('\n## 模拟')
+// `{ preset: 'id' }` used to be ignored outright: simulate() only looked at
+// `config.bodies`, so asking for the Pythagorean problem quietly ran the
+// Trisolaris system. A wrong answer is worse than an error.
+for (const preset of S.SIM_PRESETS) {
+  const byId = S.simulate({ preset: preset.id })
+  const byObj = S.simulate(preset)
+  assert(byId.ok, `preset 字符串 ${preset.id} 可运行`)
+  assert(byId.preset === preset.id, `preset 字符串 ${preset.id} 跑的是它自己（实际 ${byId.preset}）`)
+  assert(JSON.stringify(byId.bodies) === JSON.stringify(byObj.bodies),
+    `preset 字符串与完整对象结果一致（${preset.id}）`)
+}
+{
+  const unknown = S.simulate({ preset: 'no-such-preset' })
+  assert(unknown.ok === false, '未知 preset 报错而不是静默回退')
+  assert(typeof unknown.error === 'string' && unknown.error.length > 0, '未知 preset 有错误信息')
+  assert(/trisolaris/.test(unknown.error), '错误信息列出可用预置')
+
+  // params on the call must still override the preset's own.
+  const short = S.simulate({ preset: 'trisolaris', params: { steps: 10000 } })
+  const longer = S.simulate({ preset: 'trisolaris', params: { steps: 30000 } })
+  assert(longer.metrics.steps > short.metrics.steps, '调用时传 params 能覆盖预置默认值')
+
+  // A full preset still outranks a preset id.
+  const full = S.SIM_PRESETS.find((p) => p.id === 'figure-eight')
+  const both = S.simulate(Object.assign({}, full, { preset: 'pythagorean' }))
+  assert(both.preset === 'figure-eight', '完整对象优先于 preset 字符串')
+
+  // No argument still means "the default preset", not an error.
+  for (const arg of [undefined, null, {}]) {
+    const r = S.simulate(arg)
+    assert(r.ok && r.preset === S.SIM_PRESETS[0].id,
+      `simulate(${JSON.stringify(arg)}) 仍跑默认预置`)
+  }
+}
 for (const preset of S.SIM_PRESETS) {
   const result = S.simulate(preset)
   assert(result.ok, `预设 ${preset.id} 可积分`)

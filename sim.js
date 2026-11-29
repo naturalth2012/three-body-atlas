@@ -426,12 +426,38 @@ function mergeBodies(bodies, i, j, time) {
  * the physics never depends on it, so a Chinese and an English run of the same
  * configuration agree digit for digit.
  *
- * @param {{bodies: object[], params?: object, lang?: 'zh'|'en'}} config
+ * `config` accepts either a full preset (anything with a `bodies` array) or just
+ * `{ preset: 'id' }`. The id form used to be silently ignored and fell back to
+ * the first preset, so `simulate({preset:'pythagorean'})` quietly ran the
+ * Trisolaris system instead — a wrong answer is worse than an error, so an
+ * unknown id now reports failure.
+ *
+ * @param {{bodies?: object[], preset?: string, params?: object, lang?: 'zh'|'en'}} config
  */
 export function simulate(config) {
-  const source = config && Array.isArray(config.bodies) ? config : clone(SIM_PRESETS[0])
   const lang = (config && config.lang === 'en') ? 'en' : 'zh'
-  const params = Object.assign({ dt: 0.0016, steps: 5200, record: 10, escape: 14, collisions: true }, source.params || {})
+  let source
+  if (config && Array.isArray(config.bodies)) {
+    // A full preset wins outright: every existing caller passes one.
+    source = config
+  } else if (config && typeof config.preset === 'string') {
+    const found = SIM_PRESETS.find((p) => p.id === config.preset)
+    if (!found) {
+      const known = SIM_PRESETS.map((p) => p.id).join(', ')
+      return {
+        ok: false,
+        error: lang === 'en'
+          ? `Unknown preset "${config.preset}". Known presets: ${known}.`
+          : `未知预置「${config.preset}」。可用预置：${known}。`,
+      }
+    }
+    source = found
+  } else {
+    source = clone(SIM_PRESETS[0])
+  }
+  // `params` on the call overrides the preset's own defaults.
+  const sourceParams = Object.assign({}, source.params || {}, (config && config.params) || {})
+  const params = Object.assign({ dt: 0.0016, steps: 5200, record: 10, escape: 14, collisions: true }, sourceParams)
   const dt = Math.max(1e-5, Math.min(0.02, Number(params.dt) || 0.0016))
   const steps = Math.max(200, Math.min(40000, Math.round(Number(params.steps) || 5200)))
   const record = Math.max(1, Math.round(Number(params.record) || 10))
