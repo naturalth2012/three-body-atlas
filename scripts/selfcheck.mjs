@@ -322,6 +322,60 @@ for (const preset of S.SIM_PRESETS) {
   assert(firstOut && Math.abs(firstOut.t - 28.6) < 2,
     `三体世界的行星在 t≈29 被甩出（实际 ${firstOut ? firstOut.t.toFixed(1) : '?'}）`)
 }
+
+console.log('\n## 文明适应策略')
+{
+  const tri = S.SIM_PRESETS.find((p) => p.id === 'trisolaris')
+  const runS = (strategy) => S.simulate({
+    bodies: tri.bodies,
+    params: strategy ? Object.assign({}, tri.params, { strategy }) : tri.params,
+  })
+
+  // Backwards compatibility is the whole contract: with no strategy the numbers
+  // must be exactly what they were before this feature existed.
+  const base = runS(null).civilizations
+  const none = runS('none').civilizations
+  for (const key of ['generations', 'completed', 'destroyed', 'chaosWindows', 'averageStable', 'averageChaotic']) {
+    assert(base[key] === none[key], `不传策略与 strategy:'none' 的 ${key} 相同`)
+  }
+  assert(none.generationsShielded === 0 && none.generationsFled === 0, '无策略时不保护任何代际')
+  assert(runS('no-such-strategy').civilizations.strategy === 'none', '未知策略名回退到 none')
+
+  // The strategy must not touch the physics.
+  const catA = runS('none').catastrophes
+  const catB = runS('underground').catastrophes
+  assert(JSON.stringify(catA.map((c) => c.duration)) === JSON.stringify(catB.map((c) => c.duration)),
+    '灾变强度与策略无关（策略只改变文明的应对，不改变天气）')
+
+  // A strategy that saves everyone would erase the novel's point. This caught a
+  // real tuning error: maxSurvivable 2.0 let both catastrophes (1.79 and 0.98)
+  // through, and every generation survived.
+  const deh = runS('dehydration').civilizations
+  assert(deh.generationsShielded > 0, '脱水确实救下了至少一代（否则策略是装饰）')
+  assert(deh.destroyed > 0, '脱水下仍有文明被抹去（策略不能抹平原著的核心）')
+
+  // Underground shelters longer but grows slower.
+  const und = runS('underground').civilizations
+  assert(und.generationsShielded >= deh.generationsShielded, '地下城能扛的灾变更长')
+  assert(und.techAtEnd <= deh.techAtEnd, '地下城的技术积累更慢（有代价）')
+
+  // Exodus is leaving, not surviving: the planet raises no further generations.
+  const exo = runS('exodus').civilizations
+  assert(exo.generationsFled > 0, '逃亡被单独计数')
+  assert(exo.completed === 0, '逃亡不算「熬过去」')
+
+  // Every threshold is labelled as a model assumption, not as canon.
+  for (const s of ['dehydration', 'underground', 'exodus']) {
+    const c = runS(s).civilizations
+    assert(/模型假设/.test(c.strategyNote), `${s} 的阈值标注为模型假设`)
+    assert(/Model assumption/.test(c.strategyNoteEn), `${s} 的英文说明也标注了`)
+    assert(c.strategyLabel && c.strategyLabelEn, `${s} 有中英标签`)
+  }
+  // The model must not claim canon it does not have.
+  assert(!/原著规定|canon requires/i.test(runS('dehydration').civilizations.strategyNote),
+    '阈值不冒充原著规定')
+}
+
 for (const preset of S.SIM_PRESETS) {
   const result = S.simulate(preset)
   assert(result.ok, `预设 ${preset.id} 可积分`)

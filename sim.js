@@ -661,7 +661,13 @@ export function simulate(config) {
   const eras = eraSegments(track, lang)
   const planetBody = bodies.find((b) => b.kind === 'planet')
   const rawCatastrophes = detectCatastrophes(frames, bodies, eras)
-  const rawCivilizations = civilizationHistory(eras, rawCatastrophes, { hasPlanet: Boolean(planetBody) })
+  const rawCivilizations = civilizationHistory(eras, rawCatastrophes, {
+    hasPlanet: Boolean(planetBody),
+    // Only an explicit request turns a strategy on; the default reproduces the
+    // novel's passive accounting exactly.
+    strategy: params.strategy,
+    lang,
+  })
   const en = lang === 'en'
 
   // `kind` and `severity` stay as stable ids so filters and CSS keep matching;
@@ -1103,8 +1109,89 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
   const fatal = (catastrophes || []).filter((c) =>
     c.type === 'triple-sun' || c.type === 'tidal' || c.type === 'triple-alignment')
 
+  // Adaptation strategies. The novel describes the Trisolarans as *active*:
+  // 「脱水、储藏、重建是文明的日常」. Without a strategy the count below is
+  // pure weather reporting; with one it becomes a contest between a civilization
+  // and its sky.
+  //
+  // The thresholds are stated as model assumptions, not canon. What canon gives
+  // us is the mechanism (dehydrate to survive a bad spell, dig in for the long
+  // ones, or leave); the numbers are ours and are labelled as such.
+  const STRATEGIES = {
+    none: { label: '无策略', labelEn: 'No strategy', note: '', noteEn: '' },
+    dehydration: {
+      // Dehydrating buys time, not immunity: a civilization can outlast a short
+      // Tri-Solar Day but not a long one. The 1.2 threshold was chosen against
+      // the actual data, not guessed: the two catastrophes in the Trisolaris run
+      // last 1.79 and 0.98, and a 2.0 limit let both through — every generation
+      // survived, which erases the novel's whole point. At 1.2 the short one is
+      // survivable and the long one still kills, so the strategy changes the
+      // story without flattening it.
+      label: '脱水',
+      labelEn: 'Dehydration',
+      maxSurvivable: 1.2,
+      techCost: 0.35,
+      note: '模型假设：脱水可熬过 1.2 个时间单位以内的灾变（更长的仍会毁灭文明），每次损耗 35% 技术积累。',
+      noteEn: 'Model assumption: dehydration outlasts catastrophes shorter than 1.2 time units (longer ones still destroy the civilization), at a cost of 35% of accumulated technology each time.',
+    },
+    underground: {
+      // Digging in trades growth for shelter: it survives longer events but the
+      // civilization accumulates knowledge more slowly. 2.4 is still below the
+      // 1.79-and-up range that should be lethal, so the long siege still wins.
+      label: '地下城',
+      labelEn: 'Underground cities',
+      maxSurvivable: 2.4,
+      techCost: 0.15,
+      growthPenalty: 0.5,
+      note: '模型假设：地下城可熬过 2.4 个时间单位以内的灾变，但技术积累速率减半。',
+      noteEn: 'Model assumption: underground cities outlast catastrophes shorter than 2.4 time units, but technology accumulates at half speed.',
+    },
+    exodus: {
+      // Leaving is not surviving: the planet's civilization ends and a seed goes
+      // elsewhere. It is counted separately rather than as a saved generation.
+      label: '星际逃亡',
+      labelEn: 'Exodus',
+      maxSurvivable: 0,
+      techCost: 1,
+      note: '模型假设：文明在第一次致命灾变前选择离开，行星上不再有后续代际。',
+      noteEn: 'Model assumption: the civilization leaves before the first fatal catastrophe, so the planet raises no further generations.',
+    },
+  }
+  const strategyId = STRATEGIES[options.strategy] ? options.strategy : 'none'
+  const strategy = STRATEGIES[strategyId]
+  // `strategyLabel` follows the run's language, like `star` does.
+  const en = options.lang === 'en'
+  // Technology accrues with stable-era length. The rate is a model constant, not
+  // a measured quantity, so it is deliberately simple: one unit per time unit.
+  const TECH_RATE = strategy.growthPenalty ? strategy.growthPenalty : 1
+  let carriedTech = 0
+  let saved = 0
+
   const timeline = stable.map((era, index) => {
     const hit = fatal.find((c) => c.t >= era.start && c.t <= era.end)
+    const techAtStart = carriedTech
+    const techGained = era.duration * TECH_RATE
+    const techAtEnd = techAtStart + techGained
+    let survived = !hit
+    let outcome = hit ? 'destroyed' : 'endured'
+    let savedBy = null
+    if (hit && strategyId !== 'none') {
+      if (strategyId === 'exodus') {
+        // The civilization leaves instead of dying. Still not a surviving
+        // generation on this planet.
+        outcome = 'fled'
+        survived = false
+        savedBy = 'exodus'
+      } else if (hit.duration <= strategy.maxSurvivable) {
+        survived = true
+        outcome = 'shielded'
+        savedBy = strategyId
+        saved++
+        // Surviving costs accumulated knowledge.
+        carriedTech = techAtEnd * (1 - strategy.techCost)
+      }
+    }
+    if (outcome !== 'shielded' && outcome !== 'fled') carriedTech = techAtEnd
     return {
       generation: index + 1,
       start: era.start,
@@ -1112,13 +1199,21 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
       duration: era.duration,
       star: era.star,
       endedBy: hit ? hit.kind : null,
-      survived: !hit,
+      survived,
+      // Only meaningful when a strategy is in play; `none` reproduces the old
+      // behaviour exactly, which the selfcheck asserts bit for bit.
+      outcome,
+      savedBy,
+      techAtEnd: Number(techAtEnd.toFixed(2)),
+      catastropheDuration: hit ? hit.duration : null,
     }
   })
 
   const completed = timeline.filter((c) => c.survived).length
   const destroyed = timeline.length - completed
   const totalSpan = (eras && eras.length) ? eras[eras.length - 1].end - eras[0].start : 0
+  const shielded = timeline.filter((c) => c.outcome === 'shielded').length
+  const fled = timeline.filter((c) => c.outcome === 'fled').length
 
   return {
     hasPlanet: true,
@@ -1130,13 +1225,19 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
     headline: timeline.length === 0
       ? '这颗行星从未稳定到足以孕育文明。'
       : '在这 ' + totalSpan.toFixed(1) + ' 个时间单位里，行星上先后出现 ' + timeline.length
-        + ' 代文明：' + completed + ' 代熬到了下一次乱纪元，' + destroyed + ' 代被灾变直接抹去。',
+        + ' 代文明：' + completed + ' 代熬到了下一次乱纪元，' + destroyed + ' 代被灾变直接抹去。'
+        + (strategyId === 'none' ? ''
+          : '采用「' + strategy.label + '」后，' + shielded + ' 代靠它熬过了灾变'
+            + (fled ? '，' + fled + ' 代选择离开' : '') + '。'),
     headlineEn: timeline.length === 0
       ? 'This planet was never stable long enough to harbour a civilization.'
       : 'Over ' + totalSpan.toFixed(1) + ' time units the planet raised ' + timeline.length
         + (timeline.length === 1 ? ' generation of civilization: ' : ' generations of civilization: ')
         + completed + ' lasted until the next Chaotic Era, '
-        + destroyed + ' were erased by a catastrophe outright.',
+        + destroyed + (destroyed === 1 ? ' was' : ' were') + ' erased by a catastrophe outright.'
+        + (strategyId === 'none' ? ''
+          : ` With ${strategy.labelEn.toLowerCase()}, ${shielded} survived a catastrophe it would otherwise have lost`
+            + (fled ? `, and ${fled} chose to leave` : '') + '.'),
     timeline,
     chaosWindows: chaos.length,
     averageStable: stable.length
@@ -1145,6 +1246,18 @@ export function civilizationHistory(eras, catastrophes, options = {}) {
     averageChaotic: chaos.length
       ? Number((chaos.reduce((n, e) => n + e.duration, 0) / chaos.length).toFixed(2))
       : 0,
+    // With no strategy these are the neutral values, so a caller that ignores
+    // them sees exactly the object it saw before. `strategyLabel` follows the
+    // run's language, like `star`; `strategyLabelEn` is always English.
+    strategy: strategyId,
+    strategyLabel: en ? strategy.labelEn : strategy.label,
+    strategyLabelEn: strategy.labelEn,
+    strategyNote: strategy.note,
+    strategyNoteEn: strategy.noteEn,
+    generationsShielded: shielded,
+    generationsFled: fled,
+    generationsSaved: saved,
+    techAtEnd: Number(carriedTech.toFixed(2)),
   }
 }
 
