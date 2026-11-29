@@ -374,6 +374,22 @@ console.log('\n## 文明适应策略')
   // The model must not claim canon it does not have.
   assert(!/原著规定|canon requires/i.test(runS('dehydration').civilizations.strategyNote),
     '阈值不冒充原著规定')
+
+  // A strategy the panel can select but the engine ignores would be a dead
+  // control, so the whole chain is asserted: panel -> params -> engine.
+  for (const s of ['dehydration', 'underground', 'exodus']) {
+    assert(runS(s).civilizations.strategy === s, `面板选 ${s} 时引擎真的收到`)
+  }
+  // Choosing "none" must send no strategy at all, or the baseline could drift.
+  // (`client` is not defined this early in the file, so read it directly.)
+  const clientSrc = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert(/if \(strategy !== 'none'\) params\.strategy = strategy/.test(clientSrc),
+    '选 none 时不发送 strategy 参数')
+  for (const key of ['simStrategy', 'simStrategy_none', 'simStrategy_dehydration',
+    'simStrategy_underground', 'simStrategy_exodus', 'simStrategyNote_dehydration',
+    'simStrategyNote_underground', 'simStrategyNote_exodus']) {
+    assert(new RegExp(key + ':').test(clientSrc), `策略界面的 ${key} 有文案`)
+  }
 }
 
 for (const preset of S.SIM_PRESETS) {

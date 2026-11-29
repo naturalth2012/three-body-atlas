@@ -324,6 +324,15 @@ window.__ModuleLoader__.load({
       simDuration: '持续',
       simCivilizations: '文明的代数',
       simBench: '参数台',
+      simStrategy: '文明的应对方式',
+      simStrategy_none: '无（原著基线）',
+      simStrategy_dehydration: '脱水',
+      simStrategy_underground: '地下城',
+      simStrategy_exodus: '星际逃亡',
+      simStrategyNote_none: '',
+      simStrategyNote_dehydration: '模型假设：可熬过 1.2 个时间单位以内的灾变，每次损耗 35% 技术积累。更长的灾变仍会毁灭文明。',
+      simStrategyNote_underground: '模型假设：可熬过 2.4 个时间单位以内的灾变，但技术积累速率减半。',
+      simStrategyNote_exodus: '模型假设：在第一次致命灾变前离开，行星上不再有后续代际。',
       simBenchOpen: '展开',
       simBenchClose: '收起',
       simBenchHint: '改任何初值都会重新积分——这就是初值敏感本身。留空即用预设值。',
@@ -536,6 +545,15 @@ window.__ModuleLoader__.load({
       simDuration: 'lasting',
       simCivilizations: 'Civilization generations',
       simBench: 'Parameter bench', simBenchOpen: 'Open', simBenchClose: 'Close',
+      simStrategy: 'How the civilization responds',
+      simStrategy_none: 'None (novel baseline)',
+      simStrategy_dehydration: 'Dehydration',
+      simStrategy_underground: 'Underground cities',
+      simStrategy_exodus: 'Exodus',
+      simStrategyNote_none: '',
+      simStrategyNote_dehydration: 'Model assumption: survives catastrophes shorter than 1.2 time units, at a cost of 35% of accumulated technology. Longer ones still destroy the civilization.',
+      simStrategyNote_underground: 'Model assumption: survives catastrophes shorter than 2.4 time units, but technology accumulates at half speed.',
+      simStrategyNote_exodus: 'Model assumption: leaves before the first fatal catastrophe, so the planet raises no further generations.',
       simBenchHint: 'Changing any initial value re-integrates the whole run — that is initial-value sensitivity itself.',
       simBenchSteps: 'Steps', simBenchReset: 'Reset to preset', simRunWithParams: 'Run with these values',
       simPresetFallback: 'Trisolaris',
@@ -744,6 +762,9 @@ window.__ModuleLoader__.load({
         .tba-gsearchsum{flex:1;min-width:0;font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .tba-gsearchmore{display:block;width:100%;appearance:none;border:0;background:transparent;color:var(--dsw-alias-brand-primary);font-size:12.5px;padding:8px 10px;cursor:pointer;border-radius:8px;text-align:center;font-family:inherit}
         .tba-gsearchmore:hover{background:var(--dsw-alias-bg-layer-2)}
+        .tba-strategy{display:flex;flex-direction:column;gap:6px;margin:10px 0 4px}
+        .tba-strategy .tba-chips{flex-wrap:wrap;gap:6px}
+        .tba-strategy-note{margin:2px 0 0;line-height:1.55;opacity:.85}
         .tba-btn{appearance:none;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:8px;padding:7px 13px;font-size:13px;cursor:pointer;font-family:inherit}
         .tba-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
         .tba-btn:disabled{opacity:.55;cursor:default}
@@ -2967,6 +2988,10 @@ window.__ModuleLoader__.load({
       const [overrides, setOverrides] = React.useState({})
       const [steps, setSteps] = React.useState(0)
       const [showBench, setShowBench] = React.useState(false)
+      // How the civilization meets its sky. 'none' is the novel's own baseline:
+      // the Trisolarans rebuild without any of this being modelled, which is why
+      // it stays the default.
+      const [strategy, setStrategy] = React.useState('none')
 
       const preset = (presets || []).find((p) => p.id === presetId) || (presets || [])[0]
 
@@ -2975,11 +3000,14 @@ window.__ModuleLoader__.load({
         setBusy(true); setFailed(false); setSeekState(null); setPlayTime(0)
         const bodies = Object.entries(overrides)
           .map(([id, patch]) => ({ id, ...patch }))
+        const params = {}
+        if (steps > 0) params.steps = steps
+        if (strategy !== 'none') params.strategy = strategy
         try {
           setResult(await getJSON(SIM_PATH, Object.assign({
             preset: preset.id,
             bodies: bodies.length ? bodies : undefined,
-            params: steps > 0 ? { steps } : undefined,
+            params: Object.keys(params).length ? params : undefined,
           }, extra || {})))
         } catch {
           setFailed(true); setResult(null)
@@ -3023,6 +3051,23 @@ window.__ModuleLoader__.load({
           showBench
             ? h('div', { style: { marginTop: 12 } },
               h('p', { className: 'tba-kicker' }, t('simBenchHint')),
+              // The novel's Trisolarans are active — they dehydrate, store, rebuild.
+              // Without a strategy the model only reports weather; with one it shows
+              // a civilization meeting its sky. Default stays 'none' so the baseline
+              // numbers do not move.
+              h('div', { className: 'tba-strategy' },
+                h('span', { className: 'tba-kicker' }, t('simStrategy')),
+                h('div', { className: 'tba-chips' },
+                  ...['none', 'dehydration', 'underground', 'exodus'].map((id) => h('button', {
+                    key: id,
+                    className: 'tba-chip' + (strategy === id ? ' tba-on' : ''),
+                    'aria-pressed': strategy === id,
+                    onClick: () => setStrategy(id),
+                  }, t('simStrategy_' + id)))),
+                strategy === 'none'
+                  ? null
+                  : h('p', { className: 'tba-kicker tba-strategy-note' },
+                    t('simStrategyNote_' + strategy))),
               h('div', { className: 'tba-slider-row' },
                 h('label', null, t('simBenchSteps')),
                 h('input', {
