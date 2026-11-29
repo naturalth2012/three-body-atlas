@@ -379,6 +379,61 @@ console.log('\n## 灾变类型覆盖')
     'tidal 分支的休眠状态有注释说明')
 }
 
+console.log('\n## 通量模型的边界')
+{
+  // P3 was "refine the flux model with stellar spectra and tidal heating".
+  // Both were evaluated and declined, each for a different reason, and the
+  // reasons are asserted so nobody adds them back without data.
+  const tri = S.SIM_PRESETS.find((p) => p.id === 'trisolaris')
+  const stars = tri.bodies.filter((b) => b.kind === 'star')
+
+  // 1. Stellar spectra: the three suns are physically identical. Only the draw
+  // colour differs, and colour is presentation, not physics.
+  assert(stars.length === 3, '三体世界有三颗恒星')
+  assert(stars.every((s) => s.mass === stars[0].mass), '三颗恒星质量相同（所以没有光谱差异的依据）')
+  const PHYSICAL = ['mass', 'physicalRadius', 'luminosity', 'spectralType', 'temperature']
+  for (const s of stars) {
+    for (const key of ['luminosity', 'spectralType', 'temperature']) {
+      assert(s[key] === undefined, `${s.id} 没有 ${key} 字段（不存在可用的光谱数据）`)
+    }
+  }
+  // And the flux calculation must not pretend to know about spectra.
+  const simSource = fs.readFileSync(new URL('../sim.js', import.meta.url), 'utf8')
+  assert(!/spectralType|luminosity/.test(simSource), '引擎没有假装计算光谱')
+
+  // 2. Tidal heating: the formula is sound but the magnitude is 18-24 orders
+  // below the gravitational flux, so adding it to `flux` is a no-op in double
+  // precision. Assert the orders of magnitude, not the exact numbers.
+  const planet0 = tri.bodies.find((b) => b.kind === 'planet')
+  const planetRadius = 4.3e-5 * Math.cbrt(planet0.mass / 3e-6)
+  const run = S.simulate(tri)
+  const massOf = {}
+  for (const b of tri.bodies) massOf[b.id] = b.mass
+  let maxGrav = 0
+  let maxTidal = 0
+  for (const f of run.frames) {
+    const bs = f.bodies || []
+    const live = bs.filter((b) => !b.dead)
+    const st = live.filter((b) => b.kind === 'star')
+    const pl = live.find((b) => b.kind === 'planet')
+    if (!pl || st.length < 3) continue
+    let g = 0
+    let td = 0
+    for (const s of st) {
+      const m = massOf[s.id] || 1
+      const d2 = (s.x - pl.x) ** 2 + (s.y - pl.y) ** 2 + 1e-4
+      g += m / d2
+      td += (m * m * planetRadius ** 5) / (d2 ** 3)
+    }
+    maxGrav = Math.max(maxGrav, g)
+    maxTidal = Math.max(maxTidal, td)
+  }
+  const gap = Math.log10(maxGrav) - Math.log10(maxTidal)
+  assert(gap > 10, `潮汐项比引力通量小 ${gap.toFixed(0)} 个数量级（所以加进 flux 等于没加）`)
+  // The no-op claim, verified rather than argued.
+  assert(maxGrav + maxTidal === maxGrav, '引力通量加潮汐项后数值不变（双精度下恒等）')
+}
+
 console.log('\n## 文明适应策略')
 {
   const tri = S.SIM_PRESETS.find((p) => p.id === 'trisolaris')
